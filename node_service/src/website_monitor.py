@@ -44,6 +44,35 @@ NODE_SIGNER = NodeSigner()
 # MY_NODE_ID will be set from node_config in main.py
 MY_NODE_ID = None
 
+def get_node_role(node_id: Optional[str]) -> str:
+    if not node_id:
+        return os.environ.get('NODE_MODE', 'honest').lower()
+    
+    import random
+    rng = random.Random(42)
+    ports = list(range(8005, 8025))
+    shuffled_ports = ports.copy()
+    rng.shuffle(shuffled_ports)
+    
+    try:
+        node_suffix = node_id.split('_')[-1]
+        port = int(node_suffix)
+        if port in shuffled_ports:
+            idx = shuffled_ports.index(port)
+            if idx < 3:
+                return 'anomalous_malicious'
+            elif idx < 5:
+                return 'sleeper_malicious'
+            else:
+                return 'honest'
+    except Exception:
+        pass
+        
+    h = int(hashlib.sha256(node_id.encode()).hexdigest(), 16)
+    if (h % 100) < 25:
+        return 'anomalous_malicious' if ((h // 100) % 100) < 70 else 'sleeper_malicious'
+    return 'honest'
+
 def set_node_id(node_id: str):
     """Set the node ID from main.py configuration"""
     global MY_NODE_ID
@@ -104,6 +133,12 @@ class WebsiteMonitor:
         self.timeout = aiohttp.ClientTimeout(total=timeout)
         self.max_retries = max_retries
         self.session = None
+        self.node_id = None
+
+    def set_node_id(self, node_id: str):
+        """Set the node ID"""
+        self.node_id = node_id
+
         
     async def __aenter__(self):
         """Async context manager entry"""
@@ -135,8 +170,8 @@ class WebsiteMonitor:
         """
         start_time = time.time()
         
-        # Check if node is in malicious mode
-        is_malicious = NODE_MODE == 'malicious'
+        role = get_node_role(self.node_id or MY_NODE_ID)
+        is_malicious = role in ['anomalous_malicious', 'sleeper_malicious']
         
         try:
             # Parse URL
@@ -158,7 +193,7 @@ class WebsiteMonitor:
                 'total_time_ms': None,  # ADDED: Total time including DNS + HTTP
                 'error': None,
                 'checks_performed': [],
-                'node_mode': NODE_MODE
+                'node_mode': role
             }
             
             # DNS resolution check
@@ -195,7 +230,27 @@ class WebsiteMonitor:
             if results['http_status'] and 200 <= results['http_status'] < 400:
                 results['status'] = 'success'
             
-            # MALICIOUS NODE BEHAVIOR: Generate false reports
+            # Apply natural noise uniformly to all nodes (+/- 2% random variation)
+            if results['response_time_ms'] is not None and results['response_time_ms'] > 0:
+                results['response_time_ms'] *= random.uniform(0.98, 1.02)
+            if results['total_time_ms'] is not None and results['total_time_ms'] > 0:
+                results['total_time_ms'] *= random.uniform(0.98, 1.02)
+
+            # Anomalous malicious behavior: 3-10% elevated latency, 3-10% failure rate
+            if role == 'anomalous_malicious':
+                if results['response_time_ms'] is not None and results['response_time_ms'] > 0:
+                    results['response_time_ms'] *= (1.0 + random.uniform(0.03, 0.10))
+                if results['total_time_ms'] is not None and results['total_time_ms'] > 0:
+                    results['total_time_ms'] *= (1.0 + random.uniform(0.03, 0.10))
+                
+                # Force failure with 3-10% probability
+                if results['status'] == 'success' and random.random() < random.uniform(0.03, 0.10):
+                    results['http_status'] = 500
+                    results['status'] = 'error'
+                    results['error'] = 'Connection reset by peer (simulated anomaly)'
+                    logger.warning(f"[ANOMALOUS MALICIOUS] Forced request failure for {url}")
+            
+            # MALICIOUS NODE BEHAVIOR: Generate false reports (always lies)
             if is_malicious and results['status'] == 'success':
                 # Force failure/anomaly for simulation speed
                 malicious_type = random.choice(['down', 'slow', 'ssl_invalid'])
@@ -204,20 +259,45 @@ class WebsiteMonitor:
                     results['http_status'] = 0
                     results['status'] = 'error'
                     results['error'] = 'Fake: reported as down'
-                    logger.warning(f"[MALICIOUS NODE] Reporting {url} as DOWN (actually UP)")
+                    logger.warning(f"[{role.upper()}] Reporting {url} as DOWN (actually UP)")
                     
                 elif malicious_type == 'slow':
                     fake_time = random.uniform(10000, 20000) # Extremely slow
                     results['response_time_ms'] = fake_time
                     results['status'] = 'success'
-                    logger.warning(f"[MALICIOUS NODE] Reporting inflated response time for {url}: {fake_time:.0f}ms")
+                    logger.warning(f"[{role.upper()}] Reporting inflated response time for {url}: {fake_time:.0f}ms")
                     
                 elif malicious_type == 'ssl_invalid':
                     results['ssl_valid'] = False
                     results['status'] = 'success'
-                    logger.warning(f"[MALICIOUS NODE] Reporting SSL invalid for {url}")
-            
-            logger.info(f"Monitoring completed for {url}: {results['status']} (mode: {NODE_MODE})")
+                    logger.warning(f"[{role.upper()}] Reporting SSL invalid for {url}")
+
+            # FAULTY NODE BEHAVIOR: Intermittent failures ~50% of the time
+            elif role == 'faulty':
+                if random.random() < 0.5:  # 50% chance of fault
+                    fault_type = random.choice(['down', 'slow', 'slow'])
+                    if fault_type == 'down':
+                        results['http_status'] = 0
+                        results['status'] = 'error'
+                        results['error'] = 'Faulty: intermittent failure'
+                        logger.warning(f"[FAULTY NODE] Reporting {url} as DOWN (intermittent)")
+                    else:
+                        results['response_time_ms'] = random.uniform(5000, 12000)
+                        logger.warning(f"[FAULTY NODE] Reporting high latency for {url}")
+
+            # SUSPICIOUS NODE BEHAVIOR: Subtle anomalies ~25% of the time
+            elif role == 'suspicious':
+                if random.random() < 0.25:  # 25% chance of subtle anomaly
+                    anomaly_type = random.choice(['slow', 'ssl_invalid'])
+                    if anomaly_type == 'slow':
+                        results['response_time_ms'] = random.uniform(3000, 7000)
+                        logger.warning(f"[SUSPICIOUS NODE] Slightly inflated latency for {url}")
+                    elif anomaly_type == 'ssl_invalid':
+                        results['ssl_valid'] = False
+                        logger.warning(f"[SUSPICIOUS NODE] Occasional fake SSL failure for {url}")
+
+
+            logger.info(f"Monitoring completed for {url}: {results['status']} (mode: {role})")
             
             # Return dict (not MonitoringReport dataclass)
             return results
@@ -404,7 +484,7 @@ class WebsiteMonitor:
             is_reachable=is_reachable,
             epoch_id=current_epoch(),
             timestamp=time.time(),
-            node_address=MY_NODE_ID or "unknown"
+            node_address=self.node_id or MY_NODE_ID or "unknown"
         )
         
         # Sign the report
@@ -573,8 +653,29 @@ class MonitoringScheduler:
         
         while self.running:
             try:
-                # Monitor all websites
-                results = await self.monitor.monitor_multiple_websites(self.websites)
+                # Dynamic Sharding: only monitor URLs assigned to this node's shard
+                urls_to_monitor = self.websites
+                try:
+                    try:
+                        from .epoch_manager import get_epoch_manager
+                    except ImportError:
+                        from epoch_manager import get_epoch_manager
+                    em = get_epoch_manager()
+                    if em and em.shard_manager:
+                        status = em.shard_manager.get_shard_status()
+                        shard_id = status.get("assignment", {}).get(em.node_id)
+                        if shard_id is None:
+                            import hashlib
+                            h = int(hashlib.sha256(em.node_id.encode()).hexdigest(), 16)
+                            shard_id = h % 5
+                        
+                        urls_to_monitor = em.shard_manager.get_shard_urls(shard_id, self.websites)
+                        logger.info(f"Node {em.node_id} (Shard {shard_id}) monitoring subset: {urls_to_monitor}")
+                except Exception as e:
+                    logger.debug(f"Could not filter URLs by shard: {e}")
+
+                # Monitor assigned websites
+                results = await self.monitor.monitor_multiple_websites(urls_to_monitor)
                 
                 # Store results
                 self.results_history.extend(results)

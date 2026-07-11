@@ -58,7 +58,7 @@ class BlockchainClient:
             # Strip whitespace
             'contract_address': (os.getenv('CONTRACT_ADDRESS') or '').strip(),
             'chain_id': int(os.getenv('CHAIN_ID', '31337')),
-            'gas_limit': int(os.getenv('GAS_LIMIT', '200000')),
+            'gas_limit': int(os.getenv('GAS_LIMIT', '3000000')),
             'gas_price_gwei': int(os.getenv('GAS_PRICE_GWEI', '20'))
         }
         # Normalize hex strings (add 0x prefix if missing)
@@ -493,6 +493,27 @@ class BlockchainClient:
             
             if result['success']:
                 logger.info(f"Epoch {epoch_id} decision committed to blockchain")
+                
+                # PHASE 3: Broadcast decision to peers if peer_client is attached
+                # This ensures followers sync their local state immediately
+                if hasattr(self, 'peer_client') and self.peer_client:
+                    try:
+                        broadcast_data = {
+                            'epoch_id': epoch_id,
+                            'node_ids': node_ids,
+                            'verdicts': verdicts,
+                            'reputations': reputations,
+                            'timestamp': time.time()
+                        }
+                        # We use a non-blocking way to broadcast if possible, or just await it
+                        import asyncio
+                        asyncio.create_task(self.peer_client.broadcast_message(
+                            'epoch_decision',
+                            broadcast_data
+                        ))
+                        logger.info(f"Epoch {epoch_id} decision broadcasted to network via P2P")
+                    except Exception as e:
+                        logger.warning(f"Failed to broadcast epoch decision: {e}")
             
             return result
                 

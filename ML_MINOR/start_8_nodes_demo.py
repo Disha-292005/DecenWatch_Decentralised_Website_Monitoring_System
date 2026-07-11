@@ -17,76 +17,100 @@ PRIVATE_KEYS = [
     "0x4bbbf85ce3377467afe5d46f804f221813b2bb87f24d81f60f1fcdbf7cbf4356"
 ]
 
+# 4-TIER DEMONSTRATION
+# honest     -> normal behavior                    -> PRIMARY    shard (trust >= 0.60)
+# suspicious -> subtle anomalies 25% of the time  -> MONITORING shard (0.38 <= trust < 0.60)
+# faulty     -> intermittent failures 50% of time -> QUARANTINE shard (0.20 <= trust < 0.38)
+# malicious  -> always lies (fake down/slow/ssl)  -> SLASHED    shard (trust < 0.20)
+NODE_MODES = [
+    "honest",      # node_sample_1  -> PRIMARY
+    "honest",      # node_2  -> PRIMARY
+    "suspicious",  # node_3  -> MONITORING
+    "suspicious",  # node_4  -> MONITORING
+    "faulty",      # node_5  -> QUARANTINE
+    "faulty",      # node_6  -> QUARANTINE
+    "malicious",   # node_7  -> SLASHED
+    "malicious",   # node_8  -> SLASHED
+]
+
+
 def main():
-    print("Starting 8 nodes for 4-tier sharding demonstration...")
+    print("=" * 60)
+    print("  4-TIER SHARDING DEMONSTRATION  --  8 Node Cluster")
+    print("=" * 60)
+    print()
+    print("  Tier Assignment:")
+    print("  [PRIMARY]    node_sample_1, node_2  -- honest")
+    print("  [MONITORING] node_3, node_4  -- suspicious (25% anomalies)")
+    print("  [QUARANTINE] node_5, node_6  -- faulty     (50% failures)")
+    print("  [SLASHED]    node_7, node_8  -- malicious  (always lies)")
+    print()
+
     nodes = []
     ports = range(8000, 8008)
-    
+
     # Ensure logs directory exists
     if not os.path.exists("logs"):
         os.makedirs("logs")
 
-    # Start nodes
+    # Start nodes with their assigned behavior modes
     for i, port in enumerate(ports):
-        node_id = f"node_{i+1}"
+        node_id = "node_sample_1" if i == 0 else f"node_{i+1}"
+        mode = NODE_MODES[i]
         log_file = f"logs/{node_id}.log"
-        print(f"  Starting {node_id} on port {port} using unique account...")
-        
-        # Set environment variables for each node
+        print(f"  Starting {node_id} on port {port}  mode=[{mode.upper()}]")
+
         env = os.environ.copy()
         env["NODE_ID"] = node_id
         env["PORT"] = str(port)
         env["PRIVATE_KEY"] = PRIVATE_KEYS[i]
-        env["MONITORING_INTERVAL"] = "15"
-        
+        env["NODE_MODE"] = mode
+        env["MONITORING_INTERVAL"] = "10"   # Fast cycles for quick tier divergence
+        env["MONITORED_URLS"] = "https://google.com,https://github.com,https://httpbin.org"
+
         with open(log_file, "w") as f:
             p = subprocess.Popen(
-                ["python", "node_service/main.py"],
+                [sys.executable, "node_service/main.py"],
                 env=env,
                 stdout=f, stderr=f
             )
             nodes.append(p)
-    
-    print("\nWaiting 30 seconds for nodes to initialize and load ML models...")
+
+    print()
+    print("Waiting 30 seconds for nodes to initialize and load ML models...")
     for i in range(30):
         time.sleep(1)
-        if (i+1) % 10 == 0:
-            print(f"  {30 - (i+1)} seconds left...")
-    
-    # Connect peers to form a full mesh network
-    print("\nConnecting peers to form the network...")
+        if (i + 1) % 10 == 0:
+            print(f"  {30 - (i + 1)} seconds remaining...")
+
+    # Connect all nodes into a full mesh
+    print("\nConnecting peers into full mesh network...")
     for port in ports:
         for target_port in ports:
-            if port == target_port: continue
-            
-            target_id = f"node_{target_port - 8000 + 1}"
-            peer_data = {
-                "node_id": target_id,
-                "host": "127.0.0.1",
-                "port": target_port
-            }
+            if port == target_port:
+                continue
+            target_id = "node_sample_1" if target_port == 8000 else f"node_{target_port - 8000 + 1}"
+            peer_data = {"node_id": target_id, "host": "127.0.0.1", "port": target_port}
             try:
-                # Use a small timeout to avoid hanging if a node is slow
                 requests.post(f"http://127.0.0.1:{port}/peers", json=peer_data, timeout=5)
-            except Exception as e:
-                pass # Silently fail if node not fully ready
-    
-    print("\nNetwork initialized! The nodes are seeded with different reputations.")
-    print("Summary of expected tiers:")
-    print("  node_1, node_2: PRIMARY (Healthy)")
-    print("  node_3, node_4: MONITORING (Suspicious)")
-    print("  node_5, node_6: QUARANTINE (Faulty)")
-    print("  node_7, node_8: SLASHED (Malicious)")
-    
-    print("\nVerification Commands:")
-    print("  1. Check Node 1's view of all nodes:")
-    print("     curl http://127.0.0.1:8000/statistics")
-    print("  2. Check sharding distribution:")
-    print("     curl http://127.0.0.1:8000/sharding/status (if available) or check logs")
-    
-    print("\nKeep this script running to keep nodes active.")
+            except Exception:
+                pass
+
+    print()
+    print("Network initialized! Nodes will self-sort into tiers over ~3-5 epochs (3-5 mins).")
+    print()
+    print("Live monitoring:")
+    print("  Dashboard : http://localhost:8501")
+    print("  Node 1 API: curl http://127.0.0.1:8000/reputation")
+    print()
+    print("Expected final tier distribution:")
+    print("  PRIMARY    -- node_sample_1, node_2  (ewma ~0.65-0.80)")
+    print("  MONITORING -- node_3, node_4  (ewma ~0.40-0.58)")
+    print("  QUARANTINE -- node_5, node_6  (ewma ~0.20-0.38)")
+    print("  SLASHED    -- node_7, node_8  (ewma < 0.20)")
+    print()
     print("Press Ctrl+C to stop all nodes.")
-    
+
     try:
         while True:
             time.sleep(1)
@@ -95,9 +119,10 @@ def main():
         for p in nodes:
             try:
                 p.terminate()
-            except:
+            except Exception:
                 pass
         print("All nodes stopped.")
+
 
 if __name__ == "__main__":
     main()

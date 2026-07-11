@@ -235,6 +235,8 @@ class ReportVerifier:
         return report
 
 
+_epoch_override = None
+
 def current_epoch(window_seconds: int = 60) -> int:
     """
     All nodes produce the same epoch_id within the same time window.
@@ -245,6 +247,8 @@ def current_epoch(window_seconds: int = 60) -> int:
     Returns:
         Current epoch number (unix_time // window_seconds)
     """
+    if _epoch_override is not None:
+        return _epoch_override
     return int(time.time()) // window_seconds
 
 

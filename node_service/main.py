@@ -65,7 +65,7 @@ except ImportError as e:
 
 # Import Enhanced ML components
 try:
-    from src.ml_consensus_engine import EnhancedMLConsensusEngine
+    from src.ml_consensus_engine import EnhancedMLConsensusEngine, MLConsensusEngine
     ML_AVAILABLE = True
     logger.info("Enhanced ML components imported successfully")
 except ImportError as e:
@@ -212,14 +212,18 @@ async def startup_event():
         if monitoring_available:
             set_node_id(node_config.node_id)
             
-            # Set node mode (honest or malicious) from environment variable
+            # Set node mode from environment variable
             import os
             node_mode = os.environ.get('NODE_MODE', 'honest').lower()
-            if node_mode in ['honest', 'malicious']:
+            if node_mode in ['honest', 'malicious', 'faulty', 'suspicious']:
                 set_node_mode(node_mode)
                 logger.warning(f"🚨 Node mode set to: {node_mode.upper()}")
                 if node_mode == 'malicious':
                     logger.warning("🚨 This node will generate FALSE reports for testing!")
+                elif node_mode == 'faulty':
+                    logger.warning("🚨 This node will simulate faulty behavior (50% failures) for testing!")
+                elif node_mode == 'suspicious':
+                    logger.warning("🚨 This node will simulate suspicious behavior (25% anomalies) for testing!")
         
         # Initialize components
         website_monitor = WebsiteMonitor()
@@ -229,22 +233,27 @@ async def startup_event():
         peer_client = PeerClient(node_config.node_id, node_config.host, node_config.port)
         await peer_client.start_server()
         
+        # Attach peer_client to blockchain_client for broadcasting (Phase 3)
+        if blockchain_client:
+            blockchain_client.peer_client = peer_client
+            blockchain_client.node_id = node_config.node_id
+            logger.info(f"Peer client attached to blockchain client for epoch broadcasting (Node ID: {node_config.node_id})")
+        
         # Set node signer for P2P message authentication
         if monitoring_available:
             peer_client.set_node_signer(NODE_SIGNER)
             logger.info("Node signer configured for P2P message authentication")
         
-        # Initialize enhanced ML integration (live_ml_integration not available - using ml_consensus instead)
-        live_ml = None
-        
-        # Initialize Enhanced ML Consensus Engine
+        # Initialize Enhanced ML Consensus Engine & Live ML Integration
         if ML_AVAILABLE:
             try:
-                ml_consensus = EnhancedMLConsensusEngine(node_config.node_id)
-                logger.info("Enhanced ML Consensus Engine initialized successfully")
+                ml_consensus = MLConsensusEngine(node_config.node_id)
+                live_ml = ml_consensus
+                logger.info("Enhanced ML Consensus Engine (MLConsensusEngine) initialized successfully and live_ml enabled")
             except Exception as e:
                 logger.warning(f"Failed to initialize Enhanced ML consensus engine: {e}")
                 ml_consensus = None
+                live_ml = None
         
 
         
@@ -285,6 +294,8 @@ async def startup_event():
             node_suffix = node_config.node_id.split('_')[-1].lower() if '_' in node_config.node_id else node_config.node_id
             if len(node_suffix) == 1 and 'a' <= node_suffix <= 'z':
                 key_idx = ord(node_suffix) - ord('a')
+            elif node_suffix.isdigit():
+                key_idx = int(node_suffix)
             else:
                 import hashlib
                 key_idx = int(hashlib.sha256(node_config.node_id.encode()).hexdigest(), 16)
@@ -329,12 +340,15 @@ async def startup_event():
                         'gas_price_gwei': 20
                     }
                     blockchain_client = BlockchainClient(config=blockchain_config)
-                
-                # Check if blockchain is actually available
+                                # Check if blockchain is actually available
                 if blockchain_client.is_blockchain_available():
                     blockchain_available = True
                     health = blockchain_client.health_check()
                     logger.info(f"✅ Blockchain connected successfully: {health.get('contract', 'N/A')}")
+                    # Attach peer_client to blockchain_client for broadcasting (Phase 3)
+                    blockchain_client.peer_client = peer_client
+                    blockchain_client.node_id = node_config.node_id
+                    logger.info(f"Peer client attached to blockchain client for epoch broadcasting (Node ID: {node_config.node_id})")
                     break
                 else:
                     logger.warning(f"Blockchain not available (attempt {attempt + 1}/{max_retries})")
@@ -357,6 +371,14 @@ async def startup_event():
         try:
             epoch_manager = init_epoch_manager(node_config.node_id, ml_consensus, blockchain_client)
             logger.info("Epoch Manager initialized successfully")
+            
+            # Generate sample blocks if blockchain table is empty
+            if epoch_manager and hasattr(epoch_manager, "block_manager"):
+                all_websites = node_config.websites or ["https://google.com", "https://github.com", "https://httpbin.org"]
+                all_nodes = [node_config.node_id] + [p.node_id for p in node_config.seed_peers]
+                if len(all_nodes) < 2:
+                    all_nodes = ["node_1", "node_2", "node_3", "node_4", "node_5", "node_6", "node_7", "node_8"]
+                epoch_manager.block_manager.generate_sample_blocks_if_empty(all_websites, all_nodes)
         except Exception as e:
             logger.error(f"Failed to initialize Epoch Manager: {e}")
             epoch_manager = None
@@ -811,38 +833,36 @@ async def process_monitoring_results():
         
         if results and monitoring_available:
             try:
-                # Get the last monitoring result
-                last_result = results[-1]
-                
-                # Build signed report
-                signed_report = _build_signed_report(
-                    url=last_result.get('url', 'unknown'),
-                    response_ms=last_result.get('response_time_ms', -1.0),
-                    status_code=last_result.get('status_code', 0),
-                    ssl_valid=last_result.get('ssl_valid', False),
-                    body=last_result.get('content', ''),
-                    is_reachable=last_result.get('status') == 'success'
-                )
-                
-                logger.info(f"DEBUG: About to broadcast to {len(peer_urls)} peers: {peer_urls}")
-                
-                # Broadcast to all registered peers
-                broadcast_results = await peer_client.broadcast_report(
-                    signed_report, 
-                    peer_urls
-                )
-                
-                success_count = sum(broadcast_results.values())
-                logger.info(f"Broadcasted signed report to {success_count}/{len(peer_urls)} peers")
-                
-                # FIX: also store own report in peer_reports so /reports/latest works
-                peer_reports.append(asdict(signed_report))
-                
-                # Add own report to epoch_manager for Phase 3 consensus (reputation-weighted)
-                # Epoch manager runs autonomously via its background loop - never trigger manually
-                if epoch_manager:
-                    await epoch_manager.add_report(asdict(signed_report), is_own=True)
-                    logger.info(f"Added own report to epoch_manager for epoch {signed_report.epoch_id}")
+                for result in results:
+                    # Build signed report
+                    signed_report = _build_signed_report(
+                        url=result.get('url', 'unknown'),
+                        response_ms=result.get('response_time_ms', -1.0),
+                        status_code=result.get('status_code', 0),
+                        ssl_valid=result.get('ssl_valid', False),
+                        body=result.get('content', ''),
+                        is_reachable=result.get('status') == 'success'
+                    )
+                    
+                    logger.info(f"DEBUG: About to broadcast report for {result.get('url')} to {len(peer_urls)} peers")
+                    
+                    # Broadcast to all registered peers
+                    broadcast_results = await peer_client.broadcast_report(
+                        signed_report, 
+                        peer_urls
+                    )
+                    
+                    success_count = sum(broadcast_results.values())
+                    logger.info(f"Broadcasted signed report for {result.get('url')} to {success_count}/{len(peer_urls)} peers")
+                    
+                    # FIX: also store own report in peer_reports so /reports/latest works
+                    peer_reports.append(asdict(signed_report))
+                    
+                    # Add own report to epoch_manager for Phase 3 consensus (reputation-weighted)
+                    # Epoch manager runs autonomously via its background loop - never trigger manually
+                    if epoch_manager:
+                        await epoch_manager.add_report(asdict(signed_report), is_own=True)
+                        logger.info(f"Added own report ({result.get('url')}) to epoch_manager for epoch {signed_report.epoch_id}")
                 
                 # Consensus and slashing handled by epoch_manager's background loop (Phase 3)
             except Exception as e:
@@ -1001,7 +1021,19 @@ async def add_peer(peer: PeerInfo):
         raise HTTPException(status_code=503, detail="Peer client not available")
     
     try:
+        # Add to peer_client for P2P messages
         await peer_client.add_peer(peer.node_id, peer.host, peer.port)
+        
+        # Phase 2: Add to peer_registry for report broadcasting
+        # This is CRITICAL for the demo script where nodes are added via /peers
+        peer_url = f"http://{peer.host}:{peer.port}"
+        if peer.node_id not in peer_registry:
+            peer_registry[peer.node_id] = {
+                "url": peer_url,
+                "public_key_hex": None  # Will be updated if they register or send a signed report
+            }
+            logger.info(f"Added peer {peer.node_id} to broadcast registry: {peer_url}")
+            
         return {"status": "success", "message": f"Peer {peer.node_id} added"}
     except Exception as e:
         logger.error(f"Error adding peer: {e}")
@@ -1387,108 +1419,77 @@ async def get_verdicts():
 
 @app.get("/sharding/status")
 async def get_sharding_status():
-    """Get current sharding status and assignments"""
-    global ml_consensus, peer_registry
-    
-    if not ml_consensus:
-        return {"error": "ML consensus engine not available"}
-    
-    # Get node reputations (including this node)
-    node_reputations = {}
-    if hasattr(ml_consensus, 'reputation'):
-        node_reputations.update(ml_consensus.reputation)
-    
-    # Add this node's reputation
-    if trust_engine:
-        try:
-            our_rep = trust_engine.calculate_por_score(
-                trust_engine.monitoring_trust.get(node_config.node_id, 0.95),
-                0.95  # Default ML score for our node
-            )
-            node_reputations[node_config.node_id] = our_rep
-        except:
-            node_reputations[node_config.node_id] = 0.95
-    
-    # Add peer node reputations (default if not known)
-    for peer_id in peer_registry.keys():
-        if peer_id not in node_reputations:
-            node_reputations[peer_id] = 0.85  # Default for unknown peers
+    """Get current Dynamic Trust-Aware Shard status from DynamicShardManager."""
+    global epoch_manager, ml_consensus
 
-    # Get total active nodes (including ourselves)
-    total_nodes = len(node_reputations)
-    active_nodes = 1 + len(peer_registry)
-    
-    # Calculate number of shards (using spec formula)
-    # Target 3-4 nodes per shard for 8 nodes
-    num_shards = max(1, min(6, total_nodes // 4)) if total_nodes >= 4 else 1
-    
-    # Sort nodes by reputation (high to low)
-    sorted_nodes = sorted(node_reputations.items(), key=lambda x: x[1], reverse=True)
-    
-    # Assign nodes to shards using round-robin on sorted list
-    shards = {}
-    for i, (node_id, reputation) in enumerate(sorted_nodes):
-        shard_id = i % num_shards
-        if shard_id not in shards:
-            shards[shard_id] = []
-        shards[shard_id].append({
-            "node_id": node_id,
-            "reputation": reputation,
-            "tier": "PRIMARY" if reputation >= 0.8 else "MONITORING" if reputation >= 0.5 else "QUARANTINE" if reputation >= 0.2 else "SLASHED"
-        })
-    
-    # Elect leaders (highest reputation in each shard)
-    shard_info = []
-    for shard_id, members in shards.items():
-        leader = max(members, key=lambda x: x["reputation"])
-        avg_reputation = sum(m["reputation"] for m in members) / len(members)
-        
-        shard_info.append({
-            "shard_id": shard_id,
-            "leader": {
-                "node_id": leader["node_id"],
-                "reputation": leader["reputation"],
-                "tier": leader["tier"]
-            },
-            "members": members,
-            "avg_reputation": avg_reputation,
-            "size": len(members),
-            "last_consensus": {
-                "verdict": "UP",
-                "confidence": 0.95,
-                "timestamp": int(time.time())
-            }
-        })
-    
-    return {
-        "total_nodes": total_nodes,
-        "active_nodes": active_nodes,
-        "num_shards": num_shards,
-        "shard_policy": "reputation_sorted",
-        "target_shard_size": "3-4 nodes",
-        "shards": shard_info,
-        "cross_shard_exchange": {
-            "last_exchange": int(time.time()),
-            "participating_leaders": [s["leader"]["node_id"] for s in shard_info],
-            "exchange_latency_ms": 45,
-            "success_rate": 1.0
+    # Try DynamicShardManager first (preferred source)
+    if epoch_manager and epoch_manager.shard_manager is not None:
+        status = epoch_manager.shard_manager.get_shard_status()
+        # Members are already enriched dicts: {node_id, reputation, tier, action}
+        # Optionally refresh reputations from live ML engine
+        if ml_consensus:
+            reps = ml_consensus.ewma_reputations or ml_consensus.reputation or {}
+            for sid, shard in status["shards"].items():
+                for m in shard["members"]:
+                    live_rep = reps.get(m["node_id"])
+                    if live_rep is not None:
+                        m["reputation"] = round(live_rep, 4)
+        return {
+            "source":             "DynamicShardManager",
+            "current_epoch":      status["current_epoch"],
+            "last_reshuffle":     status["last_reshuffle"],
+            "n_shards":           status["n_shards"],
+            "reshuffle_interval": status["reshuffle_interval"],
+            "shards":             status["shards"],
+            "assignment":         status["assignment"],
         }
-    }
+
+    # Fallback: derive numbered shards directly from ML engine reputations
+    if ml_consensus:
+        reps = ml_consensus.ewma_reputations or ml_consensus.reputation or {}
+        try:
+            from src.shard_manager import ReshufflingEngine, LeaderElectionManager
+            eng = ReshufflingEngine()
+            actions = getattr(ml_consensus, "mitigation_actions", {})
+            shards_raw, assignment, n_shards = eng.reshuffle(reps, actions, 0)
+            leaders = LeaderElectionManager().elect_leaders(shards_raw, 0)
+            shards_out = {}
+            for sid, members in shards_raw.items():
+                shards_out[str(sid)] = {
+                    "shard_id": sid,
+                    "leader":   leaders.get(sid),
+                    "count":    len(members),
+                    "members":  members,
+                }
+            return {
+                "source":         "ml_engine_fallback",
+                "n_shards":       n_shards,
+                "shards":         shards_out,
+                "assignment":     {nid: int(sid) for nid, sid in assignment.items()},
+                "current_epoch":  None,
+            }
+        except Exception as e:
+            logger.warning(f"Fallback sharding failed: {e}")
+
+    return {"error": "No sharding data available yet"}
 
 @app.get("/sharding/history")
-async def get_sharding_history():
-    """Get historical shard assignments and changes"""
-    return {
-        "history": [
-            {
-                "epoch_id": int(time.time()) - 60,
-                "num_shards": 2,
-                "total_nodes": len(peer_registry) + 1,
-                "reconfigurations": 0,
-                "avg_shard_size": (len(peer_registry) + 1) // 2
-            }
-        ]
-    }
+async def get_sharding_history(limit: int = 10):
+    """Get the most recent DynamicShardManager reshuffle audit trail."""
+    global epoch_manager
+    if epoch_manager and epoch_manager.shard_manager is not None:
+        history = epoch_manager.shard_manager.get_history(limit=limit)
+        return {"history": history, "total_entries": len(history)}
+    return {"history": [], "total_entries": 0}
+
+
+@app.get("/sharding/stats")
+async def get_sharding_stats():
+    """Get aggregate reshuffle statistics from DynamicShardManager."""
+    global epoch_manager
+    if epoch_manager and epoch_manager.shard_manager is not None:
+        return epoch_manager.shard_manager.get_reshuffle_stats()
+    return {"total_reshuffles": 0}
 
 @app.get("/shard/{shard_id}/members")
 async def get_shard_members(shard_id: int):
@@ -1496,14 +1497,30 @@ async def get_shard_members(shard_id: int):
     sharding_status = await get_sharding_status()
     
     if isinstance(sharding_status, dict) and "shards" in sharding_status:
-        for shard in sharding_status["shards"]:
-            if shard["shard_id"] == shard_id:
+        shards_data = sharding_status["shards"]
+        if isinstance(shards_data, dict):
+            s_id_str = str(shard_id)
+            if s_id_str in shards_data:
+                shard = shards_data[s_id_str]
+                members = shard.get("members", [])
+                avg_rep = sum(m.get("reputation", 0.0) for m in members) / len(members) if members else 0.0
                 return {
                     "shard_id": shard_id,
-                    "members": shard["members"],
-                    "leader": shard["leader"],
-                    "avg_reputation": shard["avg_reputation"]
+                    "members": members,
+                    "leader": shard.get("leader"),
+                    "avg_reputation": round(avg_rep, 4)
                 }
+        elif isinstance(shards_data, list):
+            for shard in shards_data:
+                if shard.get("shard_id") == shard_id:
+                    members = shard.get("members", [])
+                    avg_rep = sum(m.get("reputation", 0.0) for m in members) / len(members) if members else 0.0
+                    return {
+                        "shard_id": shard_id,
+                        "members": members,
+                        "leader": shard.get("leader"),
+                        "avg_reputation": round(avg_rep, 4)
+                    }
     
     return {"error": f"Shard {shard_id} not found"}
 
@@ -1601,6 +1618,23 @@ async def train_ml_consensus():
         logger.error(f"Error training ML models: {e}")
         return {"error": str(e)}
 
+@app.get("/blockchain/blocks")
+async def get_blockchain_blocks(limit: int = 100, offset: int = 0):
+    """Retrieve list of mined blocks in the custom blockchain"""
+    if not epoch_manager or not hasattr(epoch_manager, "block_manager"):
+        return []
+    return epoch_manager.block_manager.get_blocks(limit=limit, offset=offset)
+
+@app.get("/blockchain/blocks/{block_id}")
+async def get_blockchain_block_by_id(block_id: int):
+    """Retrieve details of a specific mined block in the custom blockchain"""
+    if not epoch_manager or not hasattr(epoch_manager, "block_manager"):
+        raise HTTPException(status_code=503, detail="Blockchain manager not initialized")
+    block = epoch_manager.block_manager.get_block_by_id(block_id)
+    if not block:
+        raise HTTPException(status_code=404, detail=f"Block {block_id} not found")
+    return block
+
 if __name__ == "__main__":
     # Parse command line arguments
     import argparse
@@ -1616,9 +1650,12 @@ if __name__ == "__main__":
     args = parser.parse_args()
     
     # Generate node ID if not provided
-    node_id = args.node_id or f"node_{args.port}"
+    import os
+    env_port = os.getenv("PORT")
+    actual_port = int(env_port) if env_port else args.port
+    node_id = args.node_id or os.getenv("NODE_ID") or f"node_{actual_port}"
     
-    logger.info(f"Starting node {node_id} on {args.host}:{args.port}")
+    logger.info(f"Starting node {node_id} on {args.host}:{actual_port}")
     logger.info(f"Websites to monitor: {args.websites}")
     if args.peers:
         logger.info(f"Peers: {args.peers}")
@@ -1627,7 +1664,7 @@ if __name__ == "__main__":
     uvicorn.run(
         "main:app",
         host=args.host,
-        port=args.port,
+        port=actual_port,
         reload=False,
         log_level="info",
         access_log=False

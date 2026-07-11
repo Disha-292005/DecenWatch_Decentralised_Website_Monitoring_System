@@ -1,0 +1,15 @@
+{
+    "max_throughput_tps": 1126.5900006630711,
+    "max_throughput_config": {
+        "nodes": 15,
+        "websites": 50
+    },
+    "min_latency_ms": 151.95548057556152,
+    "max_latency_ms": 611.7385578155518,
+    "avg_attack_detection_rate_pct": 23.976652700240933,
+    "performance_degradation_pct": -84.07493195921239,
+    "bottleneck_performance": {
+        "throughput_tps": 177.61682214081057,
+        "avg_latency_ms": 173.57604026794434
+    }
+}

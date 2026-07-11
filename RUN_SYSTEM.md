@@ -1,75 +1,149 @@
-# Proof-of-Reputation (PoR) System — Execution Guide
+# Running the System
 
-Follow these steps in order to start the entire decentralized monitoring system.
+Everything you need to go from zero to a live 20-node network in 5 steps.
 
-## 1. Setup & Installation
-Ensure you have all dependencies installed for both the blockchain and node services.
+---
+
+## Prerequisites
+
+- Python 3.10+ with `venv`
+- Node.js 18+ with `npm`
+- All Python and npm packages already installed
+
+If not installed yet:
 
 ```bash
-# Install Blockchain dependencies
-npm install
+python -m venv venv
+venv\Scripts\activate          # Windows
+pip install -r requirements.txt
 
-# Install Node Service dependencies
-pip install -r node_service/requirements.txt
-
-# Install Dashboard dependencies
-pip install -r dashboard/requirements.txt
+cd blockchain && npm install && cd ..
 ```
 
 ---
 
-## 2. Start the Blockchain Network
-In a new terminal, start the local Ethereum network:
+## Step 1 — Start the Hardhat blockchain
 
 ```bash
+cd blockchain
 npx hardhat node
 ```
-*Leave this terminal running.*
+
+Leave this terminal open. It runs a local Ethereum chain at `http://127.0.0.1:8545` with 20 pre-funded test accounts.
 
 ---
 
-## 3. Deploy Smart Contracts
-In another terminal, deploy the PoR contract to the local network:
+## Step 2 — Deploy the smart contract
+
+Open a second terminal:
 
 ```bash
+cd blockchain
 npx hardhat run scripts/deploy.js --network localhost
 ```
-*Note: This will automatically update the `contract_info.json` and ABI files used by the nodes.*
+
+This writes `blockchain/deployment.json` and `blockchain/ProofOfReputation.json` which the node service reads at startup. The Windows assertion error at the end of this command is a known Node.js cleanup quirk — the deployment itself succeeds.
 
 ---
 
-## 4. Start the Monitoring Node Cluster (8 Nodes)
-Start the 8-node cluster (7 honest, 1 malicious). This script handles port assignments (8005-8012) and peer registration automatically.
+## Step 3 — Launch 20 monitoring nodes
+
+From the project root:
 
 ```bash
-python start_8_nodes.py
+python start_20_nodes.py
 ```
-*Individual node logs will be saved in the `logs/` directory.*
 
----
+This starts 20 FastAPI processes on ports **8005 – 8024**, each logging to `logs/node_N.log`. Nodes stagger 4 seconds apart. After ~90 seconds all 20 are up and peered.
 
-## 5. Start the Live Dashboard
-Launch the Streamlit dashboard to visualize the network, ML features, and blockchain transactions.
+To verify:
 
 ```bash
-streamlit run dashboard/src/app.py
+curl http://127.0.0.1:8005/health
 ```
-*Access via [http://localhost:8501](http://localhost:8501). Use any string as the API key to login.*
+
+Expected: `"status": "healthy"`, `"connected_peers": 19`, `"blockchain": "healthy"`
 
 ---
 
-## 6. (Optional) Run Attack Simulation
-Trigger an automated attack to see the ML Consensus Engine detect and slash malicious behavior in real-time.
+## Step 4 — Open the dashboard
 
 ```bash
-python attack_simulation.py
+python -m streamlit run dashboard/src/app.py --server.port 8501
 ```
+
+Visit **http://localhost:8501**
+
+The dashboard auto-refreshes every 5 seconds. It shows:
+- **Website Uptime** — aggregated HTTP/SSL/latency across all 20 nodes
+- **Node Reputation** — live leaderboard with ALLOW / WARN / QUARANTINE / SLASHED badges
+- **Dynamic Sharding** — current shard layout, per-shard composition, reshuffle history
+- **Block Explorer** — every block mined, with Merkle root, producer, and full transaction detail
 
 ---
 
-## System Architecture Summary
-- **Blockchain:** Hardhat (Localhost:8545)
-- **Nodes:** 8 instances running on ports 8005-8012
-- **P2P Ports:** 9005-9012
-- **Dashboard:** Streamlit (Localhost:8501)
-- **ML Engine:** Random Forest + Isolation Forest (Hybrid Consensus)
+## Step 5 — (Optional) Run the attack simulation
+
+To watch the ML engine detect and quarantine malicious nodes in real time:
+
+```bash
+python ML_MINOR/failure_simulation.py --test malicious
+```
+
+Or trigger a specific node to go malicious at runtime without restarting it:
+
+```bash
+curl -X POST http://127.0.0.1:8010/node/mode \
+     -H "Content-Type: application/json" \
+     -d '{"mode": "malicious"}'
+```
+
+Watch the node's reputation drop across epochs in the dashboard.
+
+---
+
+## Stopping everything
+
+In the terminal running `start_20_nodes.py`, press **Ctrl+C**. All 20 node processes are terminated cleanly.
+
+Stop the Hardhat chain and Streamlit with **Ctrl+C** in their respective terminals.
+
+---
+
+## Cleaning up runtime state
+
+After stopping, if you want a fully fresh run (clean reputation state, no epoch history):
+
+```bash
+# Delete runtime-generated files
+del node_service\epoch_data_*.db
+del node_service\reputation_state_*.json
+del node_service\runtime_history_*.json
+del logs\*.log
+```
+
+The models (`models/*.joblib`), source code, and results CSVs are unaffected.
+
+---
+
+## Port reference
+
+| Service | Address |
+|---------|---------|
+| Hardhat chain | `http://127.0.0.1:8545` |
+| Nodes | `http://127.0.0.1:8005` – `http://127.0.0.1:8024` |
+| Dashboard | `http://127.0.0.1:8501` |
+
+---
+
+## Common issues
+
+**`npx hardhat node` fails** — make sure `cd blockchain` first and that `npm install` was run inside `blockchain/`.
+
+**Nodes stuck at 0 peers** — the `start_20_nodes.py` stagger means early nodes have fewer peers initially. Wait the full 90 seconds.
+
+**Dashboard shows 50 nodes** — stale `reputation_state_*.json` files from a previous run contain old node entries. Run the cleanup commands above and restart.
+
+**`ContractLogicError` on blockchain writes** — the node is not registered on-chain yet. This self-resolves within the first epoch.
+
+**`assertion failed` after `deploy.js`** — Windows-only Node.js UV handle cleanup issue. The deployment succeeded; ignore it.

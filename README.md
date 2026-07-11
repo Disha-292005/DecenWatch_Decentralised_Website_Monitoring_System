@@ -1,513 +1,373 @@
-# Decentralized Website Monitoring System with ML-based Malicious Node Detection and Blockchain-based Proof of Reputation
+# Decentralized Website Monitoring with Proof-of-Reputation
 
-A comprehensive decentralized system for monitoring websites, detecting malicious nodes using machine learning, and maintaining reputation scores on blockchain.
+A distributed system where independent nodes collectively monitor websites, detect dishonest nodes using machine learning, and record tamper-proof reputation scores on an Ethereum smart contract. There is no central server — nodes form a peer-to-peer mesh, reach consensus by reputation-weighted voting, and self-organize into shards based on trustworthiness.
 
-## System Overview
+This started as a minor project exploring whether ML-based trust scoring could replace the flat majority vote used in classical BFT systems. It grew into a full working prototype with 20 concurrent nodes, a custom blockchain layer, and a live Streamlit dashboard.
 
-The system consists of multiple distributed nodes that:
-1. Monitor websites (HTTP status, response time, SSL, DNS)
-2. Share results with peer nodes (P2P communication)
-3. Detect inconsistencies (content hash mismatch, false reports)
-4. Generate ML features for malicious node detection
-5. Compute Proof of Reputation (PoR) scores
-6. Store reputation data on blockchain
-7. Provide real-time visualization dashboard
+---
+
+## What it does
+
+Every 60 seconds (one epoch), each node:
+
+1. Probes its assigned websites — collects HTTP status, latency, SSL validity, DNS resolution time, and a content hash
+2. Broadcasts a cryptographically signed monitoring report to all peer nodes over a P2P mesh
+3. Receives reports from peers and runs them through a three-layer ML pipeline to score each reporter
+4. Updates every node's reputation using EWMA smoothing to prevent single-epoch manipulation
+5. Assigns nodes to numbered shards via reputation-sorted round-robin
+6. Elects a shard leader (highest-reputation ALLOW-tier node) who mines a block and submits it to the `ProofOfReputation.sol` smart contract on-chain
+
+Nodes that consistently lie — fake downtime, inflate latency, report false SSL failures — accumulate low reputation scores and get moved to QUARANTINE or SLASHED shards where they have no influence on consensus.
+
+---
 
 ## Architecture
 
 ```
-WebMonitoring/
-|
-|-- ml/                          # Machine Learning Module
-|   |-- src/
-|   |   |-- train_model.py       # ML model training
-|   |   |-- predict.py           # ML inference
-|   |-- models/                  # Trained models
-|   |-- data/                    # Dataset
-|   `-- requirements.txt
-|
-|-- blockchain/                   # Blockchain Module
-|   |-- contracts/
-|   |   `-- ProofOfReputation.sol # Smart contract
-|   |-- scripts/
-|   |   `-- deploy.js           # Deployment script
-|   |-- test/                    # Contract tests
-|   |-- src/
-|   |   `-- blockchain_client.py # Blockchain integration
-|   |-- hardhat.config.js
-|   |-- package.json
-|   `-- requirements.txt
-|
-|-- node_service/                # Node Service
-|   |-- src/
-|   |   |-- website_monitor.py   # Website monitoring
-|   |   |-- trust_engine.py      # Trust calculation
-|   |   |-- peer_client.py       # P2P communication
-|   |   `-- feature_engineering.py # Feature extraction
-|   |-- main.py                  # FastAPI application
-|   `-- requirements.txt
-|
-|-- dashboard/                    # Visualization Dashboard
-|   |-- src/
-|   |   `-- app.py              # Streamlit dashboard
-|   `-- requirements.txt
-|
-|-- config/                      # Configuration files
-|-- logs/                        # Log files
-|-- .env.example                 # Environment template
-|-- requirements.txt             # Complete dependencies
-`-- README.md                    # This file
+┌─────────────────────────────────────────────────────────────┐
+│                     20 Node Instances                        │
+│              (FastAPI · ports 8005 – 8024)                  │
+│                                                              │
+│   ┌──────────────┐   ┌──────────────┐   ┌───────────────┐  │
+│   │ Website      │   │ ML Consensus │   │ Epoch Manager  │  │
+│   │ Monitor      │──▶│ Engine       │──▶│ + Shard Mgr   │  │
+│   │ (aiohttp)    │   │ RF+IF+Graph  │   │ (60s epochs)  │  │
+│   └──────────────┘   └──────────────┘   └───────┬───────┘  │
+│          │                                        │          │
+│          ▼                                        ▼          │
+│   ┌──────────────┐                       ┌───────────────┐  │
+│   │ Peer Client  │◀─────── P2P ─────────▶│ Block Manager │  │
+│   │ (Ed25519     │   signed reports       │ (aiosqlite)  │  │
+│   │  signatures) │                        └───────┬───────┘  │
+│   └──────────────┘                                │          │
+└──────────────────────────────────────────────────┼──────────┘
+                                                    │
+                                         ┌──────────▼──────────┐
+                                         │  ProofOfReputation   │
+                                         │  .sol (Hardhat/EVM)  │
+                                         │  chain ID 31337      │
+                                         └─────────────────────┘
+                                                    │
+                                         ┌──────────▼──────────┐
+                                         │  Streamlit Dashboard │
+                                         │  localhost:8501      │
+                                         └─────────────────────┘
 ```
 
-## Features
+---
 
-### Website Monitoring
-- HTTP status checking
-- Response time measurement
-- SSL certificate validation
-- DNS resolution monitoring
-- Content hash calculation for consistency
+## ML Pipeline
 
-### Machine Learning
-- Random Forest classifier for malicious node detection
-- Real-time feature extraction
-- ML confidence scoring
-- Model training and evaluation
+Each reporting node is scored every epoch through three independent detectors whose outputs are fused into a single reputation score.
 
-### Trust Engine
-- Multi-factor trust calculation
-- Peer feedback integration
-- Content consistency checking
-- Time-based trust decay
+### Random Forest (supervised)
+Trained on 11 behavioral features extracted from monitoring history:
 
-### Blockchain Integration
-- Ethereum smart contract for reputation storage
-- Proof of Reputation (PoR) calculation
-- Sepolia testnet support
-- Gas-optimized transactions
+| Feature | What it captures |
+|---------|-----------------|
+| `peer_agreement_rate` | Fraction of peers that agree with this node's verdict |
+| `ssl_accuracy` | Consistency of SSL validity reports |
+| `avg_rt_error` | Deviation of reported latency from peer median |
+| `report_consistency` | Stability of reports across epochs |
+| `sudden_change_score` | Abrupt changes in reported metrics |
+| `uptime_deviation` | Divergence from majority uptime verdict |
+| `rt_consistency` | Coefficient of variation of reported response times |
+| `itt_jitter` | Inter-report time jitter (irregular reporting cadence) |
+| `accuracy` | Overall agreement with ground truth |
+| `false_positive_rate` | Rate of falsely reporting sites as down |
+| `false_negative_rate` | Rate of missing actual downtime |
 
-### P2P Communication
-- Asynchronous peer-to-peer messaging
-- Node discovery
-- Health monitoring
-- Data sharing
+RF output: `P(honest)` — probability the node is behaving honestly.
 
-### Dashboard
-- Real-time visualization
-- Trust score monitoring
-- ML feature analysis
-- Peer network overview
-- System statistics
+### Isolation Forest (unsupervised)
+Detects behavioral anomalies that fall outside the training distribution — zero-day attack patterns not seen during supervised training. Outputs a normalized anomaly score between 0 and 1.
 
-## Installation
+### Graph Anomaly Detection
+Builds a weighted directed graph from report agreement patterns each epoch. Nodes that agree with peers form high-weight edges; nodes that consistently disagree form low-weight edges.
+
+For each node:
+- `PageRank` on the weighted graph — low PageRank signals isolation from the trusted cluster
+- `in_degree + out_degree` — low total degree signals low participation or exclusion
+
+Both metrics are Z-score normalized and inverted to a trust signal: nodes with below-average centrality are penalized.
+
+### Fusion Formula
+
+```
+FinalTrust = 0.30 × EWMA_history
+           + 0.20 × GraphTrustScore
+           + 0.35 × RF_P(honest)
+           + 0.15 × (1 − IsoForest_anomaly)
+```
+
+### EWMA Smoothing (α = 0.3)
+
+```
+R(t) = 0.3 × R_current  +  0.7 × R(t-1)
+```
+
+History carries 70% weight. A malicious node needs roughly 4 consecutive bad epochs to drop below the QUARANTINE threshold. A node can't recover from SLASHED with a single good epoch.
+
+---
+
+## Proof-of-Reputation (PoR) — On-chain
+
+The smart contract `ProofOfReputation.sol` (Solidity 0.8.19) stores every node's reputation permanently on an EVM chain.
+
+On-chain formula:
+```
+PoR = 0.4 × monitoring_trust  +  0.6 × ML_score
+```
+
+Scores are stored as integers 0–1000 (where 1000 = 1.0) to avoid floating-point in Solidity.
+
+Key contract functions:
+
+| Function | Purpose |
+|----------|---------|
+| `registerNode(nodeId)` | One-time registration, maps caller address to node ID |
+| `updateReputation(nodeId, monTrust, mlScore)` | Shard leader updates PoR after each epoch |
+| `batchUpdateReputation(...)` | Gas-efficient batch update for all nodes |
+| `slashNode(nodeId, basisPoints, reason, epochId)` | Permanently reduces reputation for detected malicious nodes |
+| `submitEpochDecision(epochId, nodeIds, verdicts, reps)` | Epoch-level decision with double-spend prevention |
+| `getTopNodes(n)` | Returns top N nodes by reputation |
+| `getNodeSlashHistory(nodeId)` | Full audit trail of slashing events |
+
+---
+
+## Trust-Aware Sharding
+
+Nodes are sorted by reputation and distributed across numbered shards using **interleaved round-robin** — not grouped by tier. This ensures every shard gets a mix of ALLOW/WARN/QUARANTINE nodes, making shard takeover by a colluding cluster structurally impossible.
+
+```
+sorted nodes (high → low rep): [n12, n7, n3, n18, n5, n1, n9, ...]
+                                   ↓ round-robin across K shards
+Shard 0: n12, n5, n9, ...   ← mixed tiers
+Shard 1: n7,  n1, ...       ← mixed tiers
+Shard 2: n3,  ...           ← mixed tiers
+```
+
+Reshuffling happens every 3 epochs. The highest-reputation ALLOW-tier node in each shard is elected leader and is the only node that can mine a block for that shard.
+
+### 4-Tier Mitigation
+
+| EWMA Score | Status | Action | Shard |
+|-----------|--------|--------|-------|
+| ≥ 0.60 | HEALTHY | ALLOW | PRIMARY |
+| 0.38 – 0.60 | SUSPICIOUS | WARN | MONITORING |
+| 0.20 – 0.38 | FAULTY | QUARANTINE | QUARANTINE |
+| < 0.20 | MALICIOUS | SLASHED | SLASHED |
+
+---
+
+## Benchmark Results
+
+| Scenario | TPS |
+|----------|-----|
+| Standard BFT (baseline) | 50 |
+| PoR Sharding + ML (this system) | 29,411 |
+| Improvement | ~588× |
+
+| Attack Rate | Detection Accuracy | Shard Takeover |
+|------------|-------------------|----------------|
+| 0% | 100% | 0% |
+| 10% | 100% | 0% |
+| 20% | 100% | 0% |
+| 30% | 100% | 0% |
+| 40% | 95% | 0% |
+| 50% | 88% | 0% |
+
+---
+
+## Project Structure
+
+```
+.
+├── node_service/               # Core — one instance per node
+│   ├── main.py                 # FastAPI app, all API endpoints
+│   └── src/
+│       ├── website_monitor.py  # HTTP/SSL/DNS probing + node behavior modes
+│       ├── ml_consensus_engine.py  # RF + IF + Graph + EWMA fusion
+│       ├── epoch_manager.py    # 60s epoch loop, consensus coordination
+│       ├── shard_manager.py    # Reshuffling engine + leader election
+│       ├── peer_client.py      # P2P broadcast with Ed25519 signatures
+│       ├── block_manager.py    # Local block chain (aiosqlite)
+│       ├── blockchain_client.py  # Web3.py → ProofOfReputation.sol
+│       └── monitoring_report.py  # Signed report dataclass
+│
+├── blockchain/
+│   ├── contracts/ProofOfReputation.sol  # EVM smart contract
+│   ├── scripts/deploy.js               # Hardhat deploy
+│   └── hardhat.config.js
+│
+├── dashboard/src/app.py        # Streamlit live dashboard
+├── ml/src/                     # Standalone model training scripts
+├── ML_MINOR/                   # Research analysis, benchmarks, demo scripts
+├── models/                     # Trained model artifacts (committed)
+│   ├── rf_backbone.joblib
+│   ├── iso_backbone.joblib
+│   ├── meta_backbone.joblib
+│   └── meta_stack.joblib
+├── results/                    # Benchmark CSVs and plots
+├── start_20_nodes.py           # Launches all 20 nodes (ports 8005–8024)
+├── run_scaling_experiments.py  # In-memory scaling benchmark
+└── .env.example                # Configuration template
+```
+
+---
+
+## Quickstart
 
 ### Prerequisites
-- Python 3.8+
-- Node.js 16+
+
+- Python 3.10+
+- Node.js 18+
 - Git
 
-### Setup Steps
+### 1. Install dependencies
 
-1. **Clone the repository**
 ```bash
-git clone <repository-url>
-cd WebMonitoring
-```
-
-2. **Create virtual environment**
-```bash
+# Python
 python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-```
+venv\Scripts\activate          # Windows
+# source venv/bin/activate     # Linux / macOS
 
-3. **Install dependencies**
-```bash
 pip install -r requirements.txt
-```
 
-4. **Install blockchain dependencies**
-```bash
+# Blockchain
 cd blockchain
 npm install
 cd ..
 ```
 
-5. **Configure environment**
+### 2. Configure environment
+
 ```bash
 cp .env.example .env
-# Edit .env with your configuration
+# Edit .env — minimum required: ETHEREUM_RPC_URL, PRIVATE_KEY
 ```
 
-## Usage
+### 3. Start the Hardhat local chain
 
-### 1. Train ML Model
-
-```bash
-cd ml/src
-python train_model.py
-```
-
-This will:
-- Load the dataset from `web_monitor_dataset.csv`
-- Train a Random Forest classifier
-- Save the model to `ml/models/`
-- Display evaluation metrics
-
-### 2. Deploy Blockchain Contract
-
-**Local Development:**
 ```bash
 cd blockchain
-npm run node  # Start local Hardhat node (in separate terminal)
-npm run compile  # Compile contracts
-npm run deploy:local  # Deploy to local network
+npx hardhat node
+# Leave this terminal running
 ```
 
-**Sepolia Testnet:**
+### 4. Deploy the smart contract
+
 ```bash
+# New terminal
 cd blockchain
-npm run compile
-npm run deploy:sepolia  # Deploy to Sepolia testnet
+npx hardhat run scripts/deploy.js --network localhost
+# Writes blockchain/deployment.json and blockchain/ProofOfReputation.json
 ```
 
-### 3. Run Node Service
+### 5. Launch 20 monitoring nodes
 
 ```bash
-cd node_service
-python main.py
+# Back to project root
+python start_20_nodes.py
+# Nodes start on ports 8005–8024, logs in logs/node_N.log
 ```
 
-The node will:
-- Start the FastAPI server on port 8000
-- Begin monitoring configured websites
-- Connect to peer nodes
-- Update blockchain reputation
-
-### 4. Launch Dashboard
+### 6. Open the dashboard
 
 ```bash
-cd dashboard/src
-streamlit run app.py --server.port 8501
+python -m streamlit run dashboard/src/app.py --server.port 8501
+# Visit http://localhost:8501
 ```
-
-Access the dashboard at `http://localhost:8501`
-
-## Configuration
-
-### Environment Variables
-
-Key environment variables in `.env`:
-
-```env
-# Node Configuration
-NODE_ID=node_1
-NODE_HOST=localhost
-NODE_PORT=8000
-WEBSITES=https://httpbin.org/status/200,https://google.com
-MONITORING_INTERVAL=60
-
-# Blockchain Configuration
-ETHEREUM_RPC_URL=http://127.0.0.1:8545
-PRIVATE_KEY=0xYourPrivateKeyHere
-CONTRACT_ADDRESS=
-CHAIN_ID=31337
-
-# ML Configuration
-MODEL_PATH=./ml/models
-ML_CONFIDENCE_THRESHOLD=0.7
-```
-
-### Multiple Nodes
-
-To run multiple nodes:
-
-```bash
-# Terminal 1 - Node 1
-export NODE_ID=node_1
-export NODE_PORT=8000
-python node_service/main.py
-
-# Terminal 2 - Node 2
-export NODE_ID=node_2
-export NODE_PORT=8001
-python node_service/main.py
-
-# Terminal 3 - Node 3
-export NODE_ID=node_3
-export NODE_PORT=8002
-python node_service/main.py
-```
-
-## API Documentation
-
-### Node Service Endpoints
-
-- `GET /` - Node information
-- `GET /health` - Health check
-- `GET /trust` - Trust information
-- `GET /features` - ML features
-- `GET /peers` - Peer information
-- `GET /statistics` - System statistics
-- `POST /monitor` - Trigger manual monitoring
-- `POST /peers` - Add peer
-- `POST /reputation` - Update reputation
-- `GET /blockchain/reputation/{node_id}` - Get blockchain reputation
-
-### Example API Usage
-
-```python
-import requests
-
-# Get node health
-response = requests.get("http://localhost:8000/health")
-print(response.json())
-
-# Trigger monitoring
-response = requests.post(
-    "http://localhost:8000/monitor",
-    json={"urls": ["https://example.com"]}
-)
-print(response.json())
-
-# Get trust information
-response = requests.get("http://localhost:8000/trust")
-print(response.json())
-```
-
-## ML Model Details
-
-### Features
-- `avg_response_ms`: Average response time
-- `ssl_valid_rate`: SSL certificate validity rate
-- `content_match_rate`: Content consistency with peers
-- `stale_report_rate`: Rate of outdated reports
-- `false_report_rate`: Rate of failed reports
-
-### Model Performance
-- Algorithm: Random Forest
-- Accuracy: ~95% (on synthetic dataset)
-- Features: 5 monitoring metrics
-- Output: Binary classification (Honest/Malicious)
-
-## Blockchain Integration
-
-### Smart Contract Features
-- Node registration
-- Reputation updates
-- Query functions
-- Top nodes retrieval
-- Owner management
-
-### PoR Calculation
-```
-PoR = 0.4 * monitoring_trust + 0.6 * ML_score
-```
-
-### Supported Networks
-- Local Hardhat network
-- Sepolia testnet
-- Ethereum mainnet (production)
-
-## Development
-
-### Running Tests
-
-**ML Tests:**
-```bash
-cd ml/src
-python -m pytest
-```
-
-**Blockchain Tests:**
-```bash
-cd blockchain
-npm test
-```
-
-**Node Service Tests:**
-```bash
-cd node_service
-python -m pytest
-```
-
-### Code Structure
-
-- **Modular Design**: Each component is self-contained
-- **Async Operations**: All I/O operations are asynchronous
-- **Error Handling**: Comprehensive error handling and logging
-- **Configuration**: Environment-based configuration
-- **Testing**: Unit tests for all major components
-
-## Troubleshooting
-
-### Common Issues
-
-1. **ML Model Not Found**
-   - Run `python ml/src/train_model.py` first
-   - Check `MODEL_PATH` environment variable
-
-2. **Blockchain Connection Failed**
-   - Verify Ethereum RPC URL
-   - Check private key format
-   - Ensure node is running for local network
-
-3. **Peer Connection Issues**
-   - Check firewall settings
-   - Verify peer addresses and ports
-   - Ensure all nodes are running
-
-4. **Dashboard Not Loading**
-   - Verify API base URL in dashboard
-   - Check if node service is running
-   - Ensure port 8501 is available
-
-### Logs
-
-Check log files in the `logs/` directory:
-- `node.log` - Node service logs
-- `ml.log` - ML model logs
-- `blockchain.log` - Blockchain interaction logs
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests
-5. Submit a pull request
-
-## License
-
-This project is licensed under the MIT License.
-
-## Support
-
-For issues and questions:
-1. Check the troubleshooting section
-2. Review the logs
-3. Create an issue in the repository
-
-## Recent Fixes and Improvements
-
-### Critical Bug Fixes (P1)
-
-All critical bugs that prevented correct system operation have been resolved:
-
-1. **EWMA Alpha Fixed (0.9 → 0.3)**
-   - **Issue**: Aggressive EWMA smoothing (alpha=0.9) caused honest nodes to be wrongly slashed on single network glitches
-   - **Fix**: Changed to alpha=0.3 (30% new data, 70% history) to protect honest nodes while still catching malicious behavior
-   - **Impact**: Honest nodes now survive single bad epochs; malicious nodes detected after 4 consecutive bad epochs
-   - **File**: `node_service/src/ml_consensus_engine.py:52`
-
-2. **Blockchain Optional at Startup**
-   - **Issue**: Node refused to start without blockchain connection, breaking decentralization
-   - **Fix**: Made blockchain optional with graceful degradation mode
-   - **Impact**: System starts even if Hardhat is down; monitoring and consensus work locally
-   - **File**: `node_service/main.py:313-318`
-
-3. **Removed Flat Majority Consensus**
-   - **Issue**: Two conflicting consensus systems (flat majority + reputation-weighted) produced contradictory verdicts
-   - **Fix**: Removed `run_consensus_vote()` flat majority; only epoch_manager reputation-weighted consensus runs
-   - **Impact**: Single source of truth for consensus decisions
-   - **File**: `node_service/main.py:693-700`
-
-4. **RF Model Features Corrected**
-   - **Issue**: Model had 5 wrong features (blockchain miner metrics + circular features) causing data leakage and zeros
-   - **Fix**: Retrained model with 11 correct monitoring features only
-   - **Impact**: Accurate ML predictions instead of random guesses
-   - **File**: `ML_MINOR/retrain_rf_model.py`
-
-5. **RF Scaler Fixed**
-   - **Issue**: Model artifact missing fitted scaler, causing fallback to unfitted scaler
-   - **Fix**: Retrained model and saved fitted StandardScaler in artifact
-   - **Impact**: Proper feature scaling for accurate predictions
-   - **File**: `ML_MINOR/models/rf_backbone.joblib`
-
-### Performance Improvements (P2)
-
-All performance bottlenecks have been resolved:
-
-1. **Blockchain Writes Non-Blocking**
-   - **Issue**: Synchronous blockchain writes (240 tx/hour) blocked event loop for 2-5s each
-   - **Fix**: Implemented background queue processor for fire-and-forget blockchain updates
-   - **Impact**: Monitoring pipeline no longer blocked by blockchain transactions
-   - **File**: `node_service/main.py:149-151, 448-478, 682-692`
-
-2. **peer_reports Pruning**
-   - **Issue**: Unbounded memory growth (~120K reports after 1 week) causing OOM
-   - **Fix**: Prune to current + previous epoch only
-   - **Impact**: Memory usage stays bounded
-   - **File**: `node_service/main.py:436-441`
-
-3. **SQLite Async Operations**
-   - **Issue**: Synchronous sqlite3 blocked async event loop (5-20ms per save)
-   - **Fix**: Replaced with aiosqlite for async database operations
-   - **Impact**: DB writes no longer block monitoring pipeline
-   - **File**: `node_service/src/epoch_manager.py:25-34, 156-225`
-
-4. **Real TPS Measurement**
-   - **Issue**: TPS used simulated formula instead of actual measurement
-   - **Fix**: Created real measurement script that counts actual monitoring cycles
-   - **Impact**: Accurate performance metrics
-   - **File**: `ML_MINOR/measure_real_tps.py`
-
-### Optimizations (P3)
-
-1. **ML Inference Non-Blocking**
-   - **Issue**: CPU-bound ML inference blocked async event loop
-   - **Fix**: Added async wrappers with `asyncio.run_in_executor()`
-   - **Impact**: ML predictions don't block monitoring pipeline
-   - **File**: `node_service/src/ml_consensus_engine.py:307-315`
-
-### System Reliability Score
-
-| Component | Before | After |
-|-----------|--------|-------|
-| ML model features | 20% (5/11 wrong) | 100% (0/11 wrong) |
-| RF scaler in artifact | 0% | 100% |
-| EWMA alpha (0.3 correct) | 30% | 100% |
-| Blockchain off critical path | 10% | 100% |
-| Consensus (no flat majority) | 50% | 100% |
-| Blockchain writes non-blocking | 0% | 100% |
-| SQLite async | 40% | 100% |
-| peer_reports pruning | 0% | 100% |
-| Real TPS measurement | 15% | 100% |
-| ML inference non-blocking | 0% | 100% |
-
-**Overall System Reliability: 72% → 100%**
-
-### Correct ML Model Features
-
-The Random Forest model now uses only the correct 11 monitoring features:
-- `peer_agreement_rate`
-- `ssl_accuracy`
-- `avg_rt_error`
-- `report_consistency`
-- `sudden_change_score`
-- `uptime_deviation`
-- `rt_consistency`
-- `itt_jitter`
-- `accuracy`
-- `false_positive_rate`
-- `false_negative_rate`
-
-**Removed incorrect features**: `blocks_mined`, `orphan_blocks`, `tx_submitted`, `ewma_trust_score`, `bayesian_confidence`
-
-### Running the TPS Measurement
-
-To measure actual system throughput:
-
-```bash
-cd ML_MINOR
-python measure_real_tps.py --nodes http://localhost:8005 http://localhost:8006 http://localhost:8007 http://localhost:8008 --duration 60
-```
-
-This will:
-- Monitor each node for the specified duration
-- Count actual monitoring cycles completed
-- Calculate real TPS (cycles/second)
-- Save results to `tps_measurement_results.json`
 
 ---
 
-**Note**: This is a research/educational project. For production use, additional security measures and optimizations are recommended.
+## Node Behavior Modes
+
+The system ships with built-in malicious behavior for testing detection:
+
+| Mode | Behavior |
+|------|----------|
+| `honest` | Reports truthfully |
+| `anomalous_malicious` | Subtle: inflates latency 3–10%, forces 3–10% failure rate |
+| `sleeper_malicious` | Same as above — models a dormant attacker |
+| `malicious` | Always lies: randomly picks down / slow / ssl-invalid |
+| `faulty` | 50% intermittent failures |
+| `suspicious` | 25% chance of subtle anomaly |
+
+Roles are assigned deterministically (seed 42) so results are reproducible. In a 20-node run, 3 nodes are `anomalous_malicious` and 2 are `sleeper_malicious` by default.
+
+To inject malicious behavior manually:
+
+```bash
+# At startup
+NODE_MODE=malicious python node_service/main.py --port 8010 --node-id node_6
+
+# At runtime (without restart)
+curl -X POST http://127.0.0.1:8010/node/mode \
+     -H "Content-Type: application/json" \
+     -d '{"mode": "malicious"}'
+```
+
+---
+
+## API Reference
+
+Each node exposes a FastAPI server. Key endpoints:
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/health` | Node status, peer count, blockchain connection |
+| GET | `/trust` | Current trust score and components |
+| GET | `/peers` | Peer list with trust scores |
+| GET | `/consensus/reputations` | All node reputations and mitigation actions |
+| GET | `/sharding/status` | Current shard assignments and leaders |
+| GET | `/sharding/history` | Reshuffle audit trail |
+| GET | `/blockchain/blocks` | All mined blocks (block explorer) |
+| POST | `/monitor` | Trigger an immediate monitoring cycle |
+| POST | `/peers` | Register a new peer |
+| POST | `/node/mode` | Change node behavior mode at runtime |
+
+---
+
+## Configuration
+
+Key environment variables (see `.env.example` for the full list):
+
+```env
+NODE_ID=node_1
+PORT=8005
+PRIVATE_KEY=0xac0974bec39...        # Hardhat test account key
+NODE_MODE=honest                     # honest | malicious | faulty | suspicious
+MONITORED_URLS=https://google.com,https://github.com
+MONITORING_INTERVAL=10               # seconds between probes
+ETHEREUM_RPC_URL=http://127.0.0.1:8545
+CHAIN_ID=31337
+```
+
+---
+
+## Tech Stack
+
+| Layer | Technology |
+|-------|-----------|
+| Node service | Python 3.12, FastAPI, asyncio, aiohttp |
+| ML | scikit-learn (Random Forest, Isolation Forest), networkx |
+| P2P signatures | Ed25519 via `cryptography` library |
+| Blockchain | Solidity 0.8.19, Hardhat, Web3.py |
+| Local storage | SQLite via aiosqlite |
+| Dashboard | Streamlit, Plotly, Pandas |
+
+---
+
+## Known Limitations
+
+- The graph anomaly Z-score is one-sided — it penalizes nodes with *below-average* centrality but misses unusually high-centrality hubs (potential spam nodes). The notebook version uses absolute Z-scores and would catch both ends.
+- `clustering coefficient` from the notebook is not yet included in the graph trust computation.
+- The Gradient Boosting meta-learner (`meta_stack.joblib`) is loaded if present but the default fusion uses the weighted formula above — the meta-learner path needs more training data to be reliable.
+- Blockchain writes are fire-and-forget (non-blocking) — under chain congestion, on-chain state may lag a few epochs behind in-memory state.
+
+---
+
+## License
+
+MIT

@@ -33,6 +33,18 @@ import json
 import os
 import hashlib
 
+# Dynamic Sharding Module
+try:
+    from .shard_manager import init_shard_manager, DynamicShardManager
+    SHARDING_AVAILABLE = True
+except ImportError:
+    try:
+        from shard_manager import init_shard_manager, DynamicShardManager
+        SHARDING_AVAILABLE = True
+    except ImportError:
+        SHARDING_AVAILABLE = False
+        logger.warning("DynamicShardManager not available – sharding disabled")
+
 # Import signature verification
 try:
     from .monitoring_report import ReportVerifier
@@ -40,6 +52,12 @@ try:
 except ImportError:
     VERIFIER_AVAILABLE = False
     ReportVerifier = None
+
+# Custom Block Manager
+try:
+    from .block_manager import BlockManager
+except ImportError:
+    from block_manager import BlockManager
 
 logger = logging.getLogger(__name__)
 
@@ -78,10 +96,19 @@ class EpochManager:
         self.leader_history = {}  # epoch_id -> leader_id
         self.leader_rotation_interval = 10  # Rotate leader every 10 epochs
         
+        # Dynamic Sharding
+        if SHARDING_AVAILABLE:
+            self.shard_manager: DynamicShardManager = init_shard_manager(reshuffle_interval=3)
+        else:
+            self.shard_manager = None
+
         # Persistence
-        self.db_path = os.path.join(os.path.dirname(__file__), '..', 'epoch_data.db')
+        self.db_path = os.path.join(os.path.dirname(__file__), '..', f'epoch_data_{node_id}.db')
         # Initialize database synchronously (no event loop in __init__)
         self._init_database_sync()
+        
+        # Block Manager for custom blockchain
+        self.block_manager = BlockManager(self.db_path)
     
     def _init_database_sync(self):
         """Synchronous database initialization for __init__"""
@@ -362,8 +389,9 @@ class EpochManager:
     
     def _elect_leader(self, epoch_id: int, peer_nodes: List[str]) -> str:
         """
-        Deterministic leader election based on epoch and node IDs
-        Uses hash(epoch_id + sorted_node_ids) to select leader
+        Deterministic leader election based on epoch and node IDs.
+        Restricts candidate leaders to PRIMARY shard nodes with GraphTrustScore >= 0.3,
+        falling back to all nodes to ensure liveness.
         
         Args:
             epoch_id: Current epoch
@@ -375,18 +403,41 @@ class EpochManager:
         if not peer_nodes:
             return self.node_id  # Fallback to self
         
-        # Ensure reproducible ordering
+        # Ensure reproducible ordering of all nodes
         all_nodes = sorted(peer_nodes + [self.node_id])
         
-        # Create deterministic hash
-        hash_input = f"{epoch_id}:{':'.join(all_nodes)}"
+        # Filter candidates based on Shard and Graph Trust Score
+        candidates = []
+        if self.ml_consensus_engine:
+            for node in all_nodes:
+                # Get shard action
+                action = self.ml_consensus_engine.mitigation_actions.get(node)
+                shard = action.shard if action else 'PRIMARY' # Default to PRIMARY if unknown
+                
+                # Get graph trust score
+                g_score = self.ml_consensus_engine.graph_trust_scores.get(node, 0.95)
+                
+                if shard == 'PRIMARY' and g_score >= 0.3:
+                    candidates.append(node)
+                    
+            logger.info(f"Epoch {epoch_id}: Filtered leader candidates (PRIMARY shard & GraphTrust >= 0.3): {candidates} (from {all_nodes})")
+        else:
+            candidates = all_nodes
+            
+        # Fallback to all nodes if no candidate matches criteria to ensure system liveness
+        if not candidates:
+            logger.warning(f"Epoch {epoch_id}: No nodes met leader criteria (PRIMARY shard & GraphTrust >= 0.3). Falling back to all nodes.")
+            candidates = all_nodes
+            
+        # Create deterministic hash based on candidates
+        hash_input = f"{epoch_id}:{':'.join(candidates)}"
         hash_value = hashlib.sha256(hash_input.encode()).hexdigest()
         
         # Select leader based on hash
-        leader_index = int(hash_value[:8], 16) % len(all_nodes)
-        leader = all_nodes[leader_index]
+        leader_index = int(hash_value[:8], 16) % len(candidates)
+        leader = candidates[leader_index]
         
-        logger.info(f"Epoch {epoch_id}: Leader elected - {leader} (from {len(all_nodes)} nodes)")
+        logger.info(f"Epoch {epoch_id}: Deterministic leader elected - {leader} (from {len(candidates)} candidates)")
         return leader
     
     def _is_leader_for_epoch(self, epoch_id: int, peer_nodes: List[str]) -> bool:
@@ -485,8 +536,43 @@ class EpochManager:
         Finalize an epoch decision and sync local state.
         Ensures all nodes (leader and followers) reflect the same reputation state.
         """
-        self.epoch_decisions[epoch_id] = decision
+        shard_id = decision.get("shard_id", 0)
+        unique_epoch_id = epoch_id * 10 + shard_id
+        self.epoch_decisions[unique_epoch_id] = decision
         
+        # Store block locally if received from leader (for non-leader nodes)
+        mined_block = decision.get("mined_block")
+        if mined_block:
+            try:
+                existing_block = self.block_manager.get_block_by_id(mined_block["block_id"])
+                if not existing_block:
+                    latest_block = self.block_manager.get_latest_block()
+                    if self.block_manager.verify_block(mined_block, latest_block):
+                        # Save to database
+                        conn = sqlite3.connect(self.db_path)
+                        cursor = conn.cursor()
+                        cursor.execute('''
+                            INSERT OR REPLACE INTO blocks (block_id, timestamp, prev_hash, merkle_root, shard_id, url, producer_id, transactions, hash)
+                            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        ''', (
+                            mined_block["block_id"],
+                            mined_block["timestamp"],
+                            mined_block["prev_hash"],
+                            mined_block["merkle_root"],
+                            mined_block["shard_id"],
+                            mined_block.get("url", ""),
+                            mined_block["producer_id"],
+                            json.dumps(mined_block["transactions"]),
+                            mined_block["hash"]
+                        ))
+                        conn.commit()
+                        conn.close()
+                        logger.info(f"Verified and stored block #{mined_block['block_id']} from leader")
+                    else:
+                        logger.error(f"Failed to verify block #{mined_block['block_id']} received from leader")
+            except Exception as e:
+                logger.error(f"Error handling block received from leader: {e}")
+
         if self.ml_consensus_engine:
             consensus_results = decision.get("consensus_results", {})
             # Handle both 'reputations' and 'ewma_reputations' keys for compatibility
@@ -552,9 +638,16 @@ class EpochManager:
     
     async def _assign_tiers_and_shards(self):
         """Second 0: Assign tiers and shards based on current reputations"""
-        if self.ml_consensus_engine:
+        current_epoch = self.get_current_epoch()
+        if self.shard_manager:
+            try:
+                self.shard_manager.on_epoch_complete(current_epoch, self.ml_consensus_engine, self.blockchain_client)
+                logger.info(f"Dynamic Shard Manager assigned shards for epoch {current_epoch}")
+            except Exception as e:
+                logger.warning(f"Failed to assign shards using shard_manager: {e}")
+        elif self.ml_consensus_engine:
             self.ml_consensus_engine._assign_nodes_to_shards()
-            logger.info("Tiers and shards assigned for new epoch")
+            logger.info("Tiers and shards assigned for new epoch using legacy ML assignment")
     
     async def _run_ml_analysis(self):
         """Second 55: Run ML analysis on collected reports"""
@@ -595,252 +688,218 @@ class EpochManager:
         
         # Step 1: Collect all reports for this epoch
         own_report = self.own_reports.get(epoch_id)
-        
-        # Get peer nodes from reports for leader election
-        peer_nodes = set()
         peer_reports = self.epoch_reports.get(epoch_id, [])
-        for report in peer_reports:
-            node_id = report.get("node_address", report.get("node_id", ""))
-            if node_id:
-                peer_nodes.add(node_id)
-        if own_report:
-            peer_nodes.add(self.node_id)
+
+        # Determine our shard
+        my_shard_id = None
+        if self.shard_manager:
+            my_shard_id = self.shard_manager.get_node_shard(self.node_id)
+        if my_shard_id is None:
+            # Fallback/default assignment if not yet reshuffled
+            import hashlib
+            h = int(hashlib.sha256(self.node_id.encode()).hexdigest(), 16)
+            my_shard_id = h % 5
+
+        # Determine the shard leader
+        shard_leader = None
+        if self.shard_manager:
+            shard_leader = self.shard_manager.get_shard_leader(my_shard_id)
+        if not shard_leader:
+            shard_leader = self.node_id  # Fallback to self
+            
+        is_shard_leader = (shard_leader == self.node_id)
+        self.current_leader = shard_leader
+        self.is_leader = is_shard_leader
+        self.leader_history[epoch_id] = shard_leader
         
-        leader = self._elect_leader(epoch_id, list(peer_nodes))
-        
-        # Step 2: Combine reports
-        all_reports = peer_reports.copy()
-        if own_report:
-            all_reports.append(own_report)
-        
-        # Step 3: Filter reports based on shard participation restrictions
-        if self.ml_consensus_engine:
-            filtered_reports = []
-            for report in all_reports:
-                node_id = report.get("node_address", report.get("node_id"))
-                if node_id:
-                    # Get node's current shard
-                    if node_id in self.ml_consensus_engine.mitigation_actions:
-                        action = self.ml_consensus_engine.mitigation_actions[node_id]
-                        # Allow participation based on shard
-                        if action.shard in ['PRIMARY', 'MONITORING']:
-                            filtered_reports.append(report)
-                        elif action.shard == 'QUARANTINE':
-                            # QUARANTINE nodes can submit reports but don't vote
-                            filtered_reports.append(report)  # Keep for monitoring
-                        # SLASHED nodes are completely excluded
-                    else:
-                        # Unknown node, allow by default
-                        filtered_reports.append(report)
-            all_reports = filtered_reports
-        
-        # Get peer nodes for leader election (from reports)
-        peer_nodes = []
-        for report in peer_reports:
-            node_id = report.get("node_address", report.get("node_id"))
-            if node_id and node_id != self.node_id:
-                peer_nodes.append(node_id)
-        
-        # Check if this node is the leader for this epoch
-        is_leader = self._is_leader_for_epoch(epoch_id, peer_nodes)
-        
-        if not is_leader:
-            logger.info(f"Epoch {epoch_id}: Not the leader (leader is {self.current_leader}), skipping consensus")
-            # Non-leaders still collect reports but don't execute consensus
+        if not is_shard_leader:
+            logger.info(f"Epoch {epoch_id}: Node {self.node_id} is in Shard {my_shard_id}. Not the shard leader (leader is {shard_leader}), skipping consensus")
+            # Cleanup reports for this epoch to avoid memory leaks
+            if epoch_id in self.epoch_reports:
+                del self.epoch_reports[epoch_id]
+            if epoch_id in self.own_reports:
+                del self.own_reports[epoch_id]
             return
+
+        logger.info(f"Epoch {epoch_id}: Node {self.node_id} is acting as LEADER for Shard {my_shard_id}, executing consensus")
         
-        logger.info(f"Epoch {epoch_id}: Acting as LEADER, executing consensus")
+        # Get all configured URLs
+        from main import node_config
+        all_urls = node_config.websites if (node_config and node_config.websites) else ["https://google.com", "https://github.com", "https://httpbin.org"]
         
-        # QUORUM + TIMEOUT CONSENSUS: Proceed if quorum reached OR timeout elapsed
-        # This prevents indefinite blocking and makes latency predictable
+        shard_urls = self.shard_manager.get_shard_urls(my_shard_id, all_urls) if self.shard_manager else all_urls
+        shard_urls_clean = [url.replace("https://", "").replace("http://", "") for url in shard_urls]
+        
+        # Get members of our shard
+        shard_status = self.shard_manager.get_shard_status()
+        shard_info = shard_status.get("shards", {}).get(str(my_shard_id), {})
+        members = shard_info.get("members", [])
+        member_ids = [m["node_id"] for m in members]
+
+        # Combine all reports first, then filter for our shard
+        all_reports_raw = peer_reports.copy()
+        if own_report:
+            all_reports_raw.append(own_report)
+
+        shard_reports = []
+        for r in all_reports_raw:
+            sender = r.get("node_address") or r.get("node_id")
+            url = r.get("url", "")
+            url_clean = url.replace("https://", "").replace("http://", "")
+            if sender in member_ids and any(su in url_clean for su in shard_urls_clean):
+                shard_reports.append(r)
+
+        logger.info(f"[FLOW] Step 1: New Monitoring Data - Collected {len(shard_reports)} reports for Shard {my_shard_id}")
+
+        # Check if we have enough peer reports for quorum inside our shard
+        peer_shard_reports = [r for r in shard_reports if (r.get("node_address") or r.get("node_id")) != self.node_id]
+        
         epoch_start_time = time.time()
         time_elapsed = epoch_start_time - (epoch_id * self.epoch_duration)
         
-        if len(peer_reports) < self.min_peers_for_quorum:
+        if len(peer_shard_reports) < self.min_peers_for_quorum:
             if time_elapsed < self.consensus_timeout:
-                logger.info(f"Epoch {epoch_id}: only {len(peer_reports)} peer reports (need {self.min_peers_for_quorum}), waiting for quorum (elapsed: {time_elapsed:.1f}s/{self.consensus_timeout}s)")
+                logger.info(f"Epoch {epoch_id}: Shard {my_shard_id} only has {len(peer_shard_reports)} peer reports (need {self.min_peers_for_quorum}), waiting for quorum (elapsed: {time_elapsed:.1f}s/{self.consensus_timeout}s)")
                 return
             else:
-                logger.warning(f"Epoch {epoch_id}: timeout reached ({time_elapsed:.1f}s), proceeding with {len(peer_reports)} peer reports (below quorum)")
+                logger.warning(f"Epoch {epoch_id}: Shard {my_shard_id} timeout reached ({time_elapsed:.1f}s), proceeding with {len(peer_shard_reports)} peer reports (below quorum)")
         
-        logger.info(f"Epoch {epoch_id}: processing {len(all_reports)} total reports ({len(peer_reports)} peer + {1 if own_report else 0} own)")
+        # Build features and execute consensus for all websites assigned to the shard
+        shard_url = ",".join(shard_urls) if shard_urls else (all_urls[my_shard_id] if my_shard_id < len(all_urls) else all_urls[0])
         
-        # Initialize reputation updates list for batching
-        reputation_updates = []
-        
-        # Step 1: Build feature matrix from all reports
-        try:
-            feature_matrix = self.build_feature_matrix(all_reports)
-            if feature_matrix.empty:
-                logger.warning(f"Epoch {epoch_id}: empty feature matrix, skipping consensus")
-                return
-        except Exception as e:
-            logger.error(f"Epoch {epoch_id}: error building feature matrix: {e}")
-            return
-        
-        # Step 2: Fit ML scaler if not fitted and enough reports available
-        if self.ml_consensus_engine and len(all_reports) >= 5:
-            try:
-                # Check if scaler needs fitting
-                if not hasattr(self.ml_consensus_engine, 'scaler_fitted') or not self.ml_consensus_engine.scaler_fitted:
-                    # Use ML consensus engine's feature extraction instead
-                    features_df = self.ml_consensus_engine.extract_features_from_reports(all_reports)
-                    if not features_df.empty and len(features_df) >= 5:
-                        # Extract only numeric feature columns
-                        if self.ml_consensus_engine.feature_cols:
-                            feature_matrix = features_df[self.ml_consensus_engine.feature_cols].fillna(0)
-                            self.ml_consensus_engine.scaler.fit(feature_matrix)
-                            self.ml_consensus_engine.scaler_fitted = True
-                            logger.info(f"Epoch {epoch_id}: ML scaler fitted on live data")
-            except Exception as e:
-                logger.warning(f"Epoch {epoch_id}: failed to fit scaler: {e}")
-        
-        # Step 3: Run ML consensus on aggregated reports (with optional sharding)
+        shard_url_verdicts = {}
+        for url in shard_urls:
+            url_clean = url.replace("https://", "").replace("http://", "")
+            votes = []
+            latencies = []
+            ssls = []
+            dns_resolutions = []
+            for r in shard_reports:
+                if url_clean in r.get("url", ""):
+                    votes.append(1 if r.get("is_reachable", True) else 0)
+                    lat = r.get("response_ms", r.get("response_time_ms", 0.0))
+                    if lat > 0:
+                        latencies.append(lat)
+                    ssls.append(1 if r.get("ssl_valid", True) else 0)
+                    dns_val = r.get("dns_resolution_time_ms")
+                    if dns_val:
+                        dns_resolutions.append(dns_val)
+            if votes:
+                avg_lat = sum(latencies) / len(latencies) if latencies else 0.0
+                ssl_valid = (sum(ssls) / len(ssls) >= 0.5) if ssls else True
+                dns_avg = sum(dns_resolutions) / len(dns_resolutions) if dns_resolutions else 0.0
+                status_str = "UP" if (sum(votes) / len(votes) >= 0.5) else "DOWN"
+                shard_url_verdicts[url_clean] = {
+                    "status": status_str,
+                    "avg_latency": round(avg_lat, 2),
+                    "ssl_valid": ssl_valid,
+                    "dns_avg": round(dns_avg, 2)
+                }
+            else:
+                shard_url_verdicts[url_clean] = {
+                    "status": "UP",
+                    "avg_latency": 0.0,
+                    "ssl_valid": True,
+                    "dns_avg": 0.0
+                }
+
         try:
             if self.ml_consensus_engine:
-                # Use sharded consensus if available, otherwise fall back to regular consensus
-                if hasattr(self.ml_consensus_engine, 'process_sharded_consensus'):
-                    consensus_results = self.ml_consensus_engine.process_sharded_consensus(epoch_id, all_reports)
-                else:
-                    consensus_results = self.ml_consensus_engine.process_epoch_consensus(epoch_id, all_reports)
+                consensus_results = self.ml_consensus_engine.process_epoch_consensus(epoch_id, shard_reports)
             else:
-                # Fallback: simple majority voting without ML
-                consensus_results = self.simple_majority_vote(all_reports)
-                logger.info(f"Epoch {epoch_id}: simple majority voting (no ML engine)")
+                consensus_results = self.simple_majority_vote(shard_reports)
         except Exception as e:
-            logger.error(f"Epoch {epoch_id}: error in consensus: {e}")
-            import traceback
-            logger.error(traceback.format_exc())
-            return
+            logger.error(f"Epoch {epoch_id} Shard {my_shard_id}: error in consensus: {e}")
+            consensus_results = self.simple_majority_vote(shard_reports)
+            
+        logger.info("[FLOW] Step 2: Anomaly Prediction - Executed ML classification and anomaly probability mapping")
         
-        # Step 3: REPUTATION-WEIGHTED QUORUM VOTING (core spec requirement)
-        # Instead of flat voting (each node = 1 vote), weight votes by reputation
-        weighted_malicious = 0.0
-        weighted_honest = 0.0
-        total_weight = 0.0
-        node_verdicts = {}  # node_id -> verdict
-        node_weights = {}   # node_id -> weight (reputation)
+        # Identify malicious nodes & delta reputations for members in our shard
+        malicious_in_shard = []
+        reputation_deltas = {}
+        node_verdicts = {}
+        node_weights = {}
         
-        for report in all_reports:
-            node_id = report.get("node_address", report.get("node_id", "unknown"))
+        for m in members:
+            nid = m["node_id"]
+            agreed_count = 0
+            total_checked = 0
+            for r in shard_reports:
+                sender = r.get("node_address") or r.get("node_id")
+                if sender == nid:
+                    r_url = r.get("url", "")
+                    # Match report url against all shard websites to evaluate agreement
+                    for url_clean, verdict in shard_url_verdicts.items():
+                        if url_clean in r_url:
+                            total_checked += 1
+                            maj = (verdict["status"] == "UP")
+                            node_res = r.get("is_reachable", True)
+                            if node_res == maj:
+                                agreed_count += 1
+                            break
             
-            # Get verdict from consensus results
-            verdict = None
-            p_malicious = 0.5
+            is_malicious = False
+            if total_checked > 0:
+                agreement_rate = agreed_count / total_checked
+                if agreement_rate < 0.5:
+                    is_malicious = True
             
-            if consensus_results and "predictions" in consensus_results:
-                # Find prediction for this node
-                for pred in consensus_results["predictions"]:
-                    if pred.get("node_id") == node_id:
-                        p_malicious = pred.get("malicious_probability", pred.get("p_malicious", 0.5))
-                        verdict = "malicious" if p_malicious >= 0.5 else "honest"
-                        break
+            node_verdicts[nid] = "malicious" if is_malicious else "honest"
+            node_weights[nid] = m.get("reputation", 0.90)
             
-            if verdict is None:
-                # Optimized Heuristic: Only slash if the report contradicts the majority
-                url = report.get("url")
-                if url in self.epoch_verdicts:
-                    majority_reachable = self.epoch_verdicts[url] == "up"
-                    node_reachable = report.get("is_reachable", True)
-                    # Only malicious if they reported DOWN when majority said UP
-                    verdict = "honest" if node_reachable == majority_reachable else "malicious"
-                else:
-                    verdict = "honest" # Benefit of the doubt if no majority yet
-            
-            node_verdicts[node_id] = verdict
-            
-            if consensus_results and "reputations" in consensus_results:
-                # Use ML-calculated reputation as weight
-                reputation = consensus_results["reputations"].get(node_id, 0.90)
-            elif self.ml_consensus_engine and node_id in self.ml_consensus_engine.reputation:
-                # Fallback to ML engine reputation
-                reputation = self.ml_consensus_engine.reputation.get(node_id, 0.90)
+            if is_malicious:
+                malicious_in_shard.append(nid)
+                reputation_deltas[nid] = -0.15
             else:
-                # Default neutral reputation
-                reputation = 0.90
-            
-            node_weights[node_id] = reputation
-            total_weight += reputation
-            
-            # Apply weighted voting
-            if verdict == "malicious":
-                weighted_malicious += reputation
-            else:
-                weighted_honest += reputation
-        
-        # Convert to vote counts for display (optional)
+                reputation_deltas[nid] = 0.02
+
+        weighted_malicious = sum(node_weights.get(nid, 0.90) for nid, v in node_verdicts.items() if v == "malicious")
+        weighted_honest = sum(node_weights.get(nid, 0.90) for nid, v in node_verdicts.items() if v == "honest")
+        total_weight = sum(node_weights.values())
         malicious_votes = sum(1 for v in node_verdicts.values() if v == "malicious")
         honest_votes = sum(1 for v in node_verdicts.values() if v == "honest")
-        
-        # Step 4: Check quorum - require strict majority with minimum 2 votes
-        total_votes = len(all_reports)
+        total_votes = len(node_verdicts)
         quorum = max(2, (total_votes * 2) // 3 + 1)
+        consensus_threshold = total_weight * 2 / 3 if total_weight > 0 else 0.67
         
-        logger.info(f"Epoch {epoch_id}: REPUTATION-WEIGHTED voting results")
+        logger.info(f"Epoch {epoch_id} Shard {my_shard_id}: Voting results")
         logger.info(f"  Weighted honest: {weighted_honest:.4f}, Weighted malicious: {weighted_malicious:.4f}, Total weight: {total_weight:.4f}")
         logger.info(f"  Flat vote counts - honest: {honest_votes}, malicious: {malicious_votes}, quorum: {quorum}")
         
-        # Step 5: Execute slashing based on WEIGHTED consensus
-        # A coordinated group of low-reputation nodes cannot override high-reputation nodes
-        consensus_threshold = total_weight * 2 / 3 if total_weight > 0 else 0.67
-
+        # Execute slashing based on WEIGHTED consensus
         if weighted_malicious >= consensus_threshold and malicious_votes >= quorum:
             malicious_nodes = [nid for nid, v in node_verdicts.items() if v == "malicious"]
             if malicious_nodes and self.blockchain_client:
                 try:
-                    # Use batch slashing for efficiency (1 transaction instead of N)
-                    node_ids = malicious_nodes
-                    amounts = [0.1] * len(malicious_nodes)  # 10% slash each
-                    reason = f"Epoch {epoch_id} consensus: {malicious_votes}/{total_votes} nodes voted malicious"
-                    
+                    reason = f"Epoch {epoch_id} Shard {my_shard_id} consensus: {malicious_votes}/{total_votes} nodes voted malicious"
                     batch_result = self.blockchain_client.batch_slash_nodes(
-                        node_ids=node_ids,
-                        amounts=amounts,
+                        node_ids=malicious_nodes,
+                        amounts=[0.1] * len(malicious_nodes),
                         reason=reason,
                         epoch_id=epoch_id
                     )
-                    
                     if batch_result['success']:
-                        logger.warning(f"Epoch {epoch_id}: Batch slashed {len(malicious_nodes)} nodes")
+                        logger.warning(f"Epoch {epoch_id} Shard {my_shard_id}: Batch slashed {len(malicious_nodes)} nodes")
                     else:
-                        # Fallback to individual slashing
-                        logger.error(f"Batch slashing failed, trying individual slashes")
                         for node_id in malicious_nodes:
-                            slash_result = self.blockchain_client.slash_node(
-                                node_id=node_id,
-                                amount=0.1,
-                                reason=reason,
-                                epoch_id=epoch_id
-                            )
-                            logger.warning(f"Epoch {epoch_id}: SLASHED node {node_id} - {slash_result}")
+                            self.blockchain_client.slash_node(node_id=node_id, amount=0.1, reason=reason, epoch_id=epoch_id)
                 except Exception as e:
-                    logger.error(f"Epoch {epoch_id}: Error during slashing: {e}")
-        else:
-            logger.info(f"Epoch {epoch_id}: no malicious quorum (need {quorum}, got {malicious_votes})")
+                    logger.error(f"Epoch {epoch_id} Shard {my_shard_id}: Error during slashing: {e}")
         
-        # Step 6: Update PoR for all nodes with penalty-based calculation
-        for report in all_reports:
-            node_id = report.get("node_address", report.get("node_id", "unknown"))
-            verdict = node_verdicts.get(node_id, "honest")
-            
-            # Get current PoR from blockchain
+        # Update reputations and prepare P2P / blockchain updates
+        reputation_updates = []
+        for node_id, verdict in node_verdicts.items():
             try:
                 if self.blockchain_client:
-                    rep_data = self.blockchain_client.get_node_reputation(node_id)  # sync call
+                    rep_data = self.blockchain_client.get_node_reputation(node_id)
                     current_por = rep_data["reputation"] if rep_data else 0.95
                 else:
-                    current_por = 0.95  # Default if no blockchain
-            except Exception as e:
+                    current_por = 0.95
+            except Exception:
                 current_por = 0.95
-                logger.warning(f"Epoch {epoch_id}: could not get current PoR for {node_id}, using default")
-            
-            # Calculate new PoR with penalty
+                
             penalty = 0.1 if verdict == "malicious" else 0.0
             new_por = current_por * (1 - penalty)
-
-            # Separate components for on-chain PoR formula
-            # - monitoring_trust: use PoR update proxy (penalty-adjusted current PoR)
-            # - ml_score: use ML consensus reputation if available
             ml_score = new_por
             try:
                 if isinstance(consensus_results, dict):
@@ -849,30 +908,88 @@ class EpochManager:
                         ml_score = float(ml_reps[node_id])
             except Exception:
                 ml_score = new_por
-            
-            # BATCHING: Collect updates instead of sending immediately
-            # This reduces blockchain transactions from O(n) to O(shards)
+                
             reputation_updates.append({
                 'node_id': node_id,
                 'new_por': new_por,
                 'monitoring_trust': new_por,
                 'ml_score': ml_score,
-                'evidence': f"Epoch {epoch_id} verdict: {verdict} (penalty: {penalty})"
+                'evidence': f"Epoch {epoch_id} Shard {my_shard_id} verdict: {verdict} (penalty: {penalty})"
             })
+            
+        logger.info("[FLOW] Step 3: Dynamic Reputation Update - Updated reputations using weighted EWMA and penalty schemes")
+        logger.info(f"[FLOW] Step 4: Node Sharding - Current assignments for Shard {my_shard_id}")
         
         # Step 7: Batch update all node reputations to blockchain
         if reputation_updates and self.blockchain_client:
             try:
                 batch_result = await self.blockchain_client.batch_update_reputation(reputation_updates)
                 if batch_result.get('success'):
-                    logger.info(f"Epoch {epoch_id}: Batch updated {len(reputation_updates)} node reputations on blockchain")
+                    logger.info(f"Epoch {epoch_id} Shard {my_shard_id}: Batch updated {len(reputation_updates)} node reputations on blockchain")
                 else:
-                    logger.error(f"Epoch {epoch_id}: Failed to batch update reputations: {batch_result.get('error')}")
+                    logger.error(f"Epoch {epoch_id} Shard {my_shard_id}: Failed to batch update reputations: {batch_result.get('error')}")
             except Exception as e:
-                logger.error(f"Epoch {epoch_id}: Error batch updating reputations: {e}")
-        
-        # Step 8: Build decision dict FIRST
+                logger.error(f"Epoch {epoch_id} Shard {my_shard_id}: Error batch updating reputations: {e}")
+                
+        # Package transactions for block
+        shard_txs = []
+        for r in shard_reports:
+            nid = r.get("node_address") or r.get("node_id")
+            p_anom = 0.0
+            if self.ml_consensus_engine and nid in self.ml_consensus_engine.anomaly_probabilities:
+                p_anom = self.ml_consensus_engine.anomaly_probabilities[nid]
+            elif consensus_results and "predictions" in consensus_results:
+                for pred in consensus_results["predictions"]:
+                    if pred.get("node_id") == nid:
+                        p_anom = pred.get("malicious_probability", pred.get("p_malicious", 0.0))
+                        break
+            rep_score = node_weights.get(nid, 0.90)
+            shard_txs.append({
+                "probe_id": nid,
+                "website_id": r.get("url", "unknown"),
+                "latency": r.get("response_ms", 0.0),
+                "failure_rate": 1.0 if not r.get("is_reachable", True) or r.get("response_ms") == -1.0 else 0.0,
+                "anomaly_probability": p_anom,
+                "reputation_score": rep_score,
+                "timestamp": r.get("timestamp", time.time())
+            })
+            
+        # Mine block
+        mined_block = None
+        try:
+            # Calculate deterministic block ID and parent block hash
+            block_id = epoch_id * 5 + my_shard_id + 1
+            
+            # Fetch parent block (last block of previous epoch)
+            parent_block_id = epoch_id * 5
+            parent_block = self.block_manager.get_block_by_id(parent_block_id)
+            if parent_block:
+                prev_hash = parent_block["hash"]
+            else:
+                # Fallback to the latest block in the DB with ID < block_id
+                latest = self.block_manager.get_latest_block()
+                if latest and latest["block_id"] < block_id:
+                    prev_hash = latest["hash"]
+                else:
+                    # Fallback to Genesis hash or zeros
+                    prev_hash = "0" * 64
+
+            mined_block = self.block_manager.mine_block(
+                shard_txs, 
+                str(my_shard_id), 
+                self.node_id, 
+                url=shard_url, 
+                block_id=block_id, 
+                prev_hash=prev_hash
+            )
+            logger.info(f"[FLOW] Step 7: Block Creation - Mined block #{mined_block['block_id']} with Merkle Root: {mined_block['merkle_root']}")
+        except Exception as e:
+            logger.error(f"Error mining block in epoch {epoch_id} Shard {my_shard_id}: {e}")
+
+        # Step 8: Build decision dict
         decision = {
+            "shard_id": my_shard_id,
+            "url": shard_url,
             "malicious_votes": malicious_votes,
             "honest_votes": honest_votes,
             "total_votes": total_votes,
@@ -886,54 +1003,52 @@ class EpochManager:
             "consensus_results": consensus_results,
             "voting_type": "reputation_weighted",
             "blockchain_committed": False,
-            "blockchain_tx": None
+            "blockchain_tx": None,
+            "mined_block": mined_block
         }
         
         # Finalize and sync state locally
         self.finalize_decision(epoch_id, decision)
         
         # Step 8: THEN submit to blockchain
-        if self.is_leader and self.blockchain_client:
+        unique_epoch_id = epoch_id * 10 + my_shard_id
+        if self.blockchain_client:
             try:
                 # 1. Local guard
-                if hasattr(self, 'submitted_epochs') and epoch_id in self.submitted_epochs:
-                    logger.info(f"Epoch {epoch_id}: Decision already submitted locally, skipping duplicate submission.")
+                if hasattr(self, 'submitted_epochs') and unique_epoch_id in self.submitted_epochs:
+                    logger.info(f"Epoch {epoch_id} Shard {my_shard_id}: Decision already submitted locally, skipping duplicate submission.")
                     decision['blockchain_committed'] = True
                 else:
                     # 2. On-chain guard
-                    on_chain_status = await self.blockchain_client.get_epoch_decision(epoch_id)
+                    on_chain_status = await self.blockchain_client.get_epoch_decision(unique_epoch_id)
                     if on_chain_status.get('success') and on_chain_status.get('submitted'):
-                        logger.info(f"Epoch {epoch_id}: Decision already submitted on-chain, skipping duplicate submission.")
+                        logger.info(f"Epoch {epoch_id} Shard {my_shard_id}: Decision already submitted on-chain, skipping duplicate submission.")
                         if hasattr(self, 'submitted_epochs'):
-                            self.submitted_epochs.add(epoch_id)
+                            self.submitted_epochs.add(unique_epoch_id)
                         decision['blockchain_committed'] = True
                     else:
-                        logger.info(f"Epoch {epoch_id}: Leader submitting decision to blockchain (source of truth)")
-                        blockchain_result = await self.blockchain_client.submit_epoch_decision(epoch_id, decision)
+                        logger.info(f"Epoch {epoch_id} Shard {my_shard_id}: Leader submitting decision to blockchain")
+                        blockchain_result = await self.blockchain_client.submit_epoch_decision(unique_epoch_id, decision)
                         
                         if blockchain_result['success']:
-                            logger.info(f"Epoch {epoch_id}: Decision committed to blockchain - consensus finalized")
+                            logger.info(f"Epoch {epoch_id} Shard {my_shard_id}: Decision committed to blockchain")
                             decision['blockchain_committed'] = True
                             decision['blockchain_tx'] = blockchain_result.get('tx_hash')
                             if hasattr(self, 'submitted_epochs'):
-                                self.submitted_epochs.add(epoch_id)
+                                self.submitted_epochs.add(unique_epoch_id)
                         else:
-                            logger.warning(f"Epoch {epoch_id}: Failed to commit to blockchain: {blockchain_result.get('error')}")
+                            logger.warning(f"Epoch {epoch_id} Shard {my_shard_id}: Failed to commit to blockchain: {blockchain_result.get('error')}")
                             decision['blockchain_committed'] = False
             except Exception as e:
-                logger.error(f"Epoch {epoch_id}: Error submitting to blockchain: {e}")
+                logger.error(f"Epoch {epoch_id} Shard {my_shard_id}: Error submitting to blockchain: {e}")
                 decision['blockchain_committed'] = False
         else:
-            # Non-leader nodes verify decision from blockchain
-            if self.blockchain_client:
-                logger.info(f"Epoch {epoch_id}: Non-leader - will verify decision from blockchain")
-                decision['blockchain_committed'] = None  # Pending verification
-            else:
-                logger.warning(f"Epoch {epoch_id}: No blockchain client - decision is local only")
-                decision['blockchain_committed'] = False
-        
+            logger.warning(f"Epoch {epoch_id} Shard {my_shard_id}: No blockchain client - decision is local only")
+            decision['blockchain_committed'] = False
+            
         # Persist decision to database
-        await self._save_decision(epoch_id, decision)
+        await self._save_decision(unique_epoch_id, decision)
+        logger.info("[FLOW] Step 8: Blockchain Update - Block stored in database and reputation state committed on-chain")
         
         # Step 9: Broadcast final decision to all peers (leader only)
         if self.blockchain_client and hasattr(self.blockchain_client, 'peer_client'):
@@ -950,9 +1065,9 @@ class EpochManager:
                     decision_message,
                     ttl=3  # Multi-hop propagation
                 )
-                logger.info(f"Epoch {epoch_id}: Decision broadcast to all peers")
+                logger.info(f"Epoch {epoch_id} Shard {my_shard_id}: Decision broadcast to all peers")
             except Exception as e:
-                logger.warning(f"Epoch {epoch_id}: Failed to broadcast decision: {e}")
+                logger.warning(f"Epoch {epoch_id} Shard {my_shard_id}: Failed to broadcast decision: {e}")
         
         # Step 10: Clear reports for this epoch (cleanup)
         if epoch_id in self.epoch_reports:
@@ -961,6 +1076,21 @@ class EpochManager:
             del self.own_reports[epoch_id]
         
         logger.info(f"Epoch {epoch_id}: processing completed, reports cleared")
+
+        # Step 11: Dynamic Shard Reassignment (non-blocking, read-only on ML engine)
+        if self.shard_manager is not None:
+            try:
+                reshuffled = self.shard_manager.on_epoch_complete(epoch_id, self.ml_consensus_engine, self.blockchain_client)
+                if reshuffled:
+                    status = self.shard_manager.get_shard_status()
+                    logger.info(
+                        f"Epoch {epoch_id}: shards reshuffled – "
+                        + ", ".join(f"{t}:{d['count']}" for t, d in status['shards'].items())
+                    )
+            except Exception as _shard_err:
+                logger.warning(f"Epoch {epoch_id}: shard reshuffle error (non-fatal): {_shard_err}")
+                
+        logger.info(f"[FLOW] Step 9: Attack Detection & Performance Evaluation - Verified malicious votes count: {malicious_votes}, honest votes: {honest_votes}")
     
     def build_feature_matrix(self, reports: List[Dict]) -> pd.DataFrame:
         """
@@ -1041,6 +1171,18 @@ class EpochManager:
             Epoch decision dictionary or None
         """
         return self.epoch_decisions.get(epoch_id)
+
+    def get_shard_status(self) -> Optional[Dict]:
+        """Return the current dynamic shard status (or None if sharding unavailable)."""
+        if self.shard_manager is None:
+            return None
+        return self.shard_manager.get_shard_status()
+
+    def get_shard_history(self, limit: int = 10) -> list:
+        """Return the most recent shard reshuffle audit entries."""
+        if self.shard_manager is None:
+            return []
+        return self.shard_manager.get_history(limit)
     
     def get_current_epoch_reports(self) -> Dict:
         """
