@@ -473,23 +473,68 @@ class TrustEngine:
                 'error': str(e)
             }
 
+def _load_por_weights() -> tuple:
+    """
+    Read POR_TRUST_WEIGHT and POR_ML_WEIGHT from the environment.
+
+    Both values are integer percentages that must sum to 100.
+    Defaults (40 / 60) are not empirically derived optima — they are a
+    reasonable starting point.  Set MONITORING_EWMA_ALPHA, POR_TRUST_WEIGHT,
+    and POR_ML_WEIGHT in .env (or the process environment) and restart the
+    node to change observed reputation behaviour without touching source code.
+
+    Returns:
+        (trust_w, ml_w) as floats in [0, 1].
+    """
+    import os
+    try:
+        trust_pct = int(os.getenv("POR_TRUST_WEIGHT", "40"))
+        ml_pct    = int(os.getenv("POR_ML_WEIGHT",    "60"))
+    except ValueError:
+        logger.warning(
+            "POR_TRUST_WEIGHT / POR_ML_WEIGHT are not valid integers — "
+            "falling back to defaults 40 / 60."
+        )
+        trust_pct, ml_pct = 40, 60
+
+    if trust_pct + ml_pct != 100:
+        logger.warning(
+            f"POR_TRUST_WEIGHT ({trust_pct}) + POR_ML_WEIGHT ({ml_pct}) "
+            f"!= 100 — falling back to defaults 40 / 60."
+        )
+        trust_pct, ml_pct = 40, 60
+
+    return trust_pct / 100.0, ml_pct / 100.0
+
+
+# Module-level weights read once at import time.  Changing .env and
+# restarting the node picks up new values without any code change.
+_POR_TRUST_W, _POR_ML_W = _load_por_weights()
+
+
 class TrustCalculator:
     """Utility class for calculating Proof of Reputation scores"""
-    
+
     @staticmethod
     def calculate_por_score(monitoring_trust: float, ml_score: float) -> float:
         """
-        Calculate Proof of Reputation score
-        Formula: PoR = 0.6 * monitoring_trust + 0.4 * ml_score
-        
+        Calculate Proof of Reputation score.
+
+        Formula: PoR = POR_TRUST_WEIGHT * monitoring_trust
+                     + POR_ML_WEIGHT    * ml_score
+
+        Weights are read from the environment at module import (see
+        _load_por_weights above).  Defaults are 40 / 60 — not empirically
+        derived optima.
+
         Args:
             monitoring_trust: Monitoring trust score (0-1)
             ml_score: ML confidence score (0-1)
-            
+
         Returns:
             PoR score (0-1)
         """
-        return 0.6 * (monitoring_trust or 0.0) + 0.4 * (ml_score or 0.0)
+        return _POR_TRUST_W * (monitoring_trust or 0.0) + _POR_ML_W * (ml_score or 0.0)
     
     @staticmethod
     def get_trust_level(score: float) -> str:

@@ -297,17 +297,10 @@ class DynamicShardManager:
                     rep_data = blockchain_client.get_node_reputation(nid)
                     if rep_data and 'reputation' in rep_data:
                         on_chain_rep = rep_data['reputation']
-                        reputations[nid] = on_chain_rep
-                        logger.debug(f"Synced {nid} reputation from blockchain: {on_chain_rep}")
-                        
-                        # Also sync in the ML engine so the changes propagate locally
-                        if ml_engine:
-                            if hasattr(ml_engine, "ewma_reputations"):
-                                ml_engine.ewma_reputations[nid] = on_chain_rep
-                            if hasattr(ml_engine, "reputation"):
-                                ml_engine.reputation[nid] = on_chain_rep
-                            if hasattr(ml_engine, "mitigation_actions") and hasattr(ml_engine, "apply_mitigation_policy"):
-                                ml_engine.mitigation_actions[nid] = ml_engine.apply_mitigation_policy(on_chain_rep)
+                        # Only use on_chain_rep for shard manager if no local reputation exists
+                        if nid not in reputations or reputations[nid] is None:
+                            reputations[nid] = on_chain_rep
+                        logger.debug(f"Fetched {nid} reputation from blockchain: {on_chain_rep}")
                 except Exception as e:
                     logger.warning(f"Failed to sync reputation for {nid} from blockchain: {e}")
 

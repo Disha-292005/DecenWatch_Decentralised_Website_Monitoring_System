@@ -1,0 +1,15 @@
+# Artifact: rf_backbone.joblib | SHA256: c26d0ea3a6ed541d55025cbae758e1e60f357e80501f5c5df8ca7ee121cb7696 | LastWriteTime: 2026-10-10T06:35:38.770871+00:00
+# Artifact: iso_backbone.joblib | SHA256: 77271123ad05bb83245159da8091030e135e72dfcdd743e718a72b808e4ed4e2 | LastWriteTime: 2026-10-10T06:35:38.870622+00:00
+# Artifact: meta_learner.joblib | SHA256: 04c6613cfcb083316765e77c64b752174b5bfb1ddbae49e624fa64a9914fc1f0 | LastWriteTime: 2026-10-10T06:35:38.880036+00:00
+epoch,node,rf_prob_honest,iso_norm,graph_anomaly,raw_rep,ewma_rep,tier,action,source_file
+179163094,node_2,0.9778,0.0433,0.0,1.0,1.0,PRIMARY,ALLOW,node_1.log
+179163094,node_2,0.7733,0.0898,0.0,1.0,1.0,PRIMARY,ALLOW,node_2.log
+179163094,node_3,0.8878,0.4665,0.0,1.0,1.0,PRIMARY,ALLOW,node_1.log
+179163094,node_3,0.8878,0.4665,0.0,1.0,1.0,PRIMARY,ALLOW,node_2.log
+179163094,node_3,0.7744,0.1163,0.0,1.0,0.9857,PRIMARY,ALLOW,node_3.log
+179163094,node_4,0.7733,0.0826,1.0,1.0,1.0,PRIMARY,ALLOW,node_1.log
+179163094,node_4,0.7733,0.0826,0.0,1.0,1.0,PRIMARY,ALLOW,node_4.log
+179163100,node_1,1.0,0.351,1.0,1.0,1.0,PRIMARY,ALLOW,node_4.log
+179163100,node_2,1.0,0.2405,0.5965,1.0,1.0,PRIMARY,ALLOW,node_4.log
+179163100,node_3,0.9833,0.5158,0.0,1.0,1.0,PRIMARY,ALLOW,node_4.log
+179163100,node_4,0.9588,0.3101,0.7086,1.0,0.9687,PRIMARY,ALLOW,node_4.log

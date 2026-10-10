@@ -892,16 +892,43 @@ class BlockchainClient:
     
     def calculate_por_score(self, monitoring_trust: float, ml_score: float) -> float:
         """
-        Calculate Proof of Reputation score
-        
+        Calculate Proof of Reputation score (off-chain path).
+
+        Formula: PoR = (POR_TRUST_WEIGHT/100) * monitoring_trust
+                     + (POR_ML_WEIGHT/100)    * ml_score
+
+        Weights are read from the environment each call so that a restart
+        picks up changes in .env without any code modification.  Defaults
+        (40 / 60) are not empirically derived optima — treat them as a
+        starting point.  The on-chain split is governed separately by the
+        trustWeight / mlWeight state variables in ProofOfReputation.sol
+        (adjustable via setWeights() without a full redeploy).
+
         Args:
             monitoring_trust: Monitoring trust score (0-1)
             ml_score: ML confidence score (0-1)
-            
+
         Returns:
             PoR score (0-1)
         """
-        return 0.6 * monitoring_trust + 0.4 * ml_score
+        try:
+            trust_pct = int(os.getenv("POR_TRUST_WEIGHT", "40"))
+            ml_pct    = int(os.getenv("POR_ML_WEIGHT",    "60"))
+        except ValueError:
+            logger.warning(
+                "POR_TRUST_WEIGHT / POR_ML_WEIGHT are not valid integers — "
+                "falling back to defaults 40 / 60."
+            )
+            trust_pct, ml_pct = 40, 60
+
+        if trust_pct + ml_pct != 100:
+            logger.warning(
+                f"POR_TRUST_WEIGHT ({trust_pct}) + POR_ML_WEIGHT ({ml_pct}) "
+                "!= 100 — falling back to defaults 40 / 60."
+            )
+            trust_pct, ml_pct = 40, 60
+
+        return (trust_pct / 100.0) * monitoring_trust + (ml_pct / 100.0) * ml_score
     
     def health_check(self) -> Dict:
         """Check blockchain connection and contract availability"""

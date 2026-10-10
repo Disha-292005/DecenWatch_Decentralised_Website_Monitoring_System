@@ -23,18 +23,41 @@ URLS = [
     "https://netflix.com"
 ]
 
+import argparse
+
+parser = argparse.ArgumentParser(description="Start cluster of monitoring nodes")
+parser.add_argument("--nodes", type=int, default=int(os.environ.get("NUM_NODES", "20")), help="Number of nodes to spawn")
+parser.add_argument("--role", type=str, default=os.environ.get("NODE_ROLE", "honest"), help="Default role for all nodes")
+parser.add_argument("--malicious-nodes", type=str, default="", help="Comma-separated list of node IDs to set as malicious, e.g. node_2")
+parser.add_argument("--malicious-role", type=str, default="malicious", help="Role for malicious nodes (e.g. malicious, subtle_malicious, flaky_honest)")
+parser.add_argument("--epoch-duration", type=int, default=int(os.environ.get("EPOCH_DURATION", "15")), help="Epoch duration in seconds")
+args = parser.parse_args()
+
 BASE_PORT   = 8005
-NUM_NODES   = 20
-STAGGER_SEC = 4      # seconds between each node launch
+NUM_NODES   = args.nodes
+DEFAULT_ROLE = args.role
+MAL_ROLE    = args.malicious_role
+MAL_NODES   = [n.strip() for n in args.malicious_nodes.split(",") if n.strip()]
+STAGGER_SEC = 2      # seconds between each node launch
 
 processes = []
 
-print(f"Starting {NUM_NODES} nodes on ports {BASE_PORT}–{BASE_PORT + NUM_NODES - 1}")
+print(f"Starting {NUM_NODES} nodes on ports {BASE_PORT}–{BASE_PORT + NUM_NODES - 1} (default role: {DEFAULT_ROLE}, malicious: {MAL_NODES} as {MAL_ROLE}, epoch: {args.epoch_duration}s)")
 print(f"Monitoring URLs: {URLS}\n")
 
 for i in range(NUM_NODES):
     port    = BASE_PORT + i
     node_id = f"node_{i + 1}"
+
+    node_env = os.environ.copy()
+    node_env["EPOCH_DURATION"] = str(args.epoch_duration)
+    node_env["MONITORING_INTERVAL"] = str(args.epoch_duration)
+    if node_id in MAL_NODES:
+        node_env["NODE_ROLE"] = MAL_ROLE
+        node_env[f"NODE_ROLE_{node_id.upper()}"] = MAL_ROLE
+    else:
+        node_env["NODE_ROLE"] = DEFAULT_ROLE
+        node_env[f"NODE_ROLE_{node_id.upper()}"] = DEFAULT_ROLE
 
     # All previously started nodes are peers
     peer_urls = [f"http://localhost:{BASE_PORT + j}" for j in range(i)]
@@ -52,10 +75,11 @@ for i in range(NUM_NODES):
     os.makedirs(os.path.dirname(log_path), exist_ok=True)
 
     with open(log_path, "w") as log_f:
-        proc = subprocess.Popen(cmd, stdout=log_f, stderr=log_f)
+        proc = subprocess.Popen(cmd, env=node_env, stdout=log_f, stderr=log_f)
 
+    role_str = "anomalous_malicious" if node_id in MAL_NODES else DEFAULT_ROLE
     processes.append((node_id, port, proc))
-    print(f"  [{i+1:02d}/20] Started {node_id} on port {port}  (peers: {len(peer_urls)})  PID={proc.pid}")
+    print(f"  [{i+1:02d}/{NUM_NODES}] Started {node_id} on port {port} ({role_str}) (peers: {len(peer_urls)})  PID={proc.pid}")
 
     if i < NUM_NODES - 1:
         time.sleep(STAGGER_SEC)

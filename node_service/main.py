@@ -8,6 +8,7 @@ import uvicorn
 import logging
 from typing import Dict, List, Optional, Set
 from datetime import datetime, timedelta
+from collections import deque
 import time
 import json
 import os
@@ -72,13 +73,10 @@ except ImportError as e:
     ML_AVAILABLE = False
     logger.warning(f"Enhanced ML components not available: {e}")
 
-# Import NodeClassifier and get_classifier for legacy support
-try:
-    from ml.src.predict import get_classifier
-except ImportError as e:
-    logger.warning(f"Could not import get_classifier from ml.src.predict: {e}")
-    def get_classifier(model_path=None):
-        raise NotImplementedError("Legacy classifier import failed")
+# Legacy NodeClassifier (ml/src/predict.py + ml/models/model.pkl) has been
+# superseded by EnhancedMLConsensusEngine (models/rf_backbone.joblib +
+# models/iso_backbone.joblib + models/meta_learner.joblib).
+# The legacy load is intentionally not attempted to keep startup logs clean.
 
 
 # Import monitoring components
@@ -137,7 +135,6 @@ website_monitor = None
 monitoring_scheduler = None
 trust_engine = None
 peer_client = None
-ml_classifier = None
 blockchain_client = None
 live_ml = None
 ml_consensus = None
@@ -148,6 +145,14 @@ peer_reports: List[dict] = []  # In-memory store for this epoch's peer reports
 peer_public_keys: Dict[str, str] = {}  # node_id → pubkey_hex (for signature verification)
 peer_registry: Dict[str, dict] = {}  # node_id → {url, public_key_hex} (one source of truth)
 banned_nodes: Set[str] = set()  # Set of banned node IDs
+pending_reports: Dict[str, deque] = {}  # node_id → deque of unverified reports (queued until public key arrives)
+
+# Bounds for the pending_reports buffer (peer-report buffer hardening).
+# Without these, an unregistered sender could grow the buffer without bound
+# by spamming POST /report.  Entries are (monotonic_ts, payload) tuples.
+MAX_PENDING_PER_SENDER: int = 100    # max buffered reports per unregistered sender
+MAX_PENDING_SENDERS: int = 200       # max distinct unregistered senders buffered
+PENDING_REPORT_TTL_S: float = 300.0  # buffered reports expire after 5 minutes
 
 # Load deployed contract info for real blockchain integration
 CONTRACT_INFO = None
@@ -177,7 +182,7 @@ cleanup_task = None
 @app.on_event("startup")
 async def startup_event():
     """Initialize node components on startup"""
-    global website_monitor, monitoring_scheduler, trust_engine, peer_client, ml_classifier
+    global website_monitor, monitoring_scheduler, trust_engine, peer_client
     global blockchain_client, live_ml, ml_consensus, node_config, epoch_manager
     global monitoring_task, heartbeat_task, cleanup_task, blockchain_write_queue, blockchain_write_task
 
@@ -247,9 +252,18 @@ async def startup_event():
         # Initialize Enhanced ML Consensus Engine & Live ML Integration
         if ML_AVAILABLE:
             try:
-                ml_consensus = MLConsensusEngine(node_config.node_id)
+                # Read EWMA alpha from env; EnhancedMLConsensusEngine._read_ewma_alpha()
+                # validates the value and falls back to 0.3 if absent or invalid.
+                # Default 0.3 is not empirically optimised — set MONITORING_EWMA_ALPHA
+                # in .env and restart to change reputation smoothing without code changes.
+                _ewma_alpha = float(os.getenv("MONITORING_EWMA_ALPHA", "0.3"))
+                ml_consensus = MLConsensusEngine(node_config.node_id, alpha=_ewma_alpha)
                 live_ml = ml_consensus
-                logger.info("Enhanced ML Consensus Engine (MLConsensusEngine) initialized successfully and live_ml enabled")
+                logger.info(
+                    f"Enhanced ML Consensus Engine initialised "
+                    f"(alpha={ml_consensus.alpha:.3f} from "
+                    f"{'env' if os.getenv('MONITORING_EWMA_ALPHA') else 'default'})"
+                )
             except Exception as e:
                 logger.warning(f"Failed to initialize Enhanced ML consensus engine: {e}")
                 ml_consensus = None
@@ -257,14 +271,9 @@ async def startup_event():
         
 
         
-        # Initialize legacy ML classifier (fallback)
-        try:
-            ml_classifier = get_classifier()
-            logger.info("Legacy ML classifier loaded successfully")
-        except Exception as e:
-            logger.warning(f"Legacy ML classifier not available: {e}")
-            ml_classifier = None
-        
+        # Legacy ML classifier (ml/models/model.pkl) superseded by
+        # EnhancedMLConsensusEngine — intentionally not loaded.
+
         # Initialize blockchain client with real contract
         # BLOCKCHAIN DEPENDENCY: Node only starts if blockchain is available
         blockchain_available = False
@@ -459,6 +468,9 @@ async def startup_event():
                                 peer_registry[peer_id] = {"url": peer_url, "public_key_hex": pubkey}
                                 peer_public_keys[peer_id] = pubkey
                                 
+                                # Flush any pending reports from this peer now that we have its public key
+                                await flush_pending_reports(peer_id)
+                                
                                 # Add to peer_client with public_key
                                 if peer_client:
                                     try:
@@ -545,9 +557,36 @@ async def cleanup_loop():
             # Prune peer_reports - keep only current + previous epoch
             global peer_reports
             current_epoch_id = int(__import__('time').time() // 5)
-            peer_reports = [r for r in peer_reports 
+            peer_reports = [r for r in peer_reports
                           if r.get("epoch_id", 0) >= current_epoch_id - 1]
             logger.debug(f"Pruned peer_reports to {len(peer_reports)} entries")
+
+            # Sweep the pending_reports buffer: expire entries older than the
+            # TTL and enforce the per-sender / sender-count caps defensively
+            # (the POST /report path enforces them eagerly; this is the
+            # backstop for entries whose sender never registers).
+            global pending_reports
+            import time as _time
+            _now = _time.monotonic()
+            _expired_total = 0
+            for _sid in list(pending_reports.keys()):
+                _q = pending_reports[_sid]
+                while _q and (_now - _q[0][0]) > PENDING_REPORT_TTL_S:
+                    _q.popleft()
+                    _expired_total += 1
+                while len(_q) > MAX_PENDING_PER_SENDER:
+                    _q.popleft()
+                    _expired_total += 1
+                if not _q:
+                    del pending_reports[_sid]
+            while len(pending_reports) > MAX_PENDING_SENDERS:
+                _oldest = next(iter(pending_reports))
+                del pending_reports[_oldest]
+            if _expired_total:
+                logger.info(
+                    f"Pending-report sweep: expired/trimmed {_expired_total} entries, "
+                    f"{len(pending_reports)} senders remain buffered"
+                )
             
             await asyncio.sleep(3600)  # Cleanup every hour
         except Exception as e:
@@ -834,14 +873,28 @@ async def process_monitoring_results():
         if results and monitoring_available:
             try:
                 for result in results:
-                    # Build signed report
+                    # Build signed report.
+                    # Monitor results carry http_status/status (there is no
+                    # status_code key), so read http_status first - otherwise
+                    # every signed report got status_code=0 and looked failed.
+                    _raw_status = result.get('http_status')
+                    if _raw_status is None:
+                        _raw_status = result.get('status_code')
+                    _is_reachable = result.get('is_reachable')
+                    if _is_reachable is None:
+                        _is_reachable = result.get('status') == 'success'
+                    # response_time_ms is None when every retry failed; the
+                    # canonical field is -1.0 ("no response") in that case.
+                    _raw_ms = result.get('response_time_ms')
+                    if _raw_ms is None:
+                        _raw_ms = -1.0
                     signed_report = _build_signed_report(
                         url=result.get('url', 'unknown'),
-                        response_ms=result.get('response_time_ms', -1.0),
-                        status_code=result.get('status_code', 0),
+                        response_ms=_raw_ms,
+                        status_code=int(_raw_status or 0),
                         ssl_valid=result.get('ssl_valid', False),
                         body=result.get('content', ''),
-                        is_reachable=result.get('status') == 'success'
+                        is_reachable=_is_reachable
                     )
                     
                     logger.info(f"DEBUG: About to broadcast report for {result.get('url')} to {len(peer_urls)} peers")
@@ -920,9 +973,9 @@ async def health_check():
     else:
         health_status["components"]["peer_client"] = "inactive"
     
-    # Check ML classifier
-    if ml_classifier:
-        health_status["components"]["ml_classifier"] = "active"
+    # Report ML consensus engine status (legacy ml_classifier removed)
+    if ml_consensus:
+        health_status["components"]["ml_classifier"] = "active (EnhancedMLConsensusEngine)"
     else:
         health_status["components"]["ml_classifier"] = "inactive"
     
@@ -984,11 +1037,13 @@ async def get_ml_features():
     try:
         features = monitoring_scheduler.get_features_for_ml()
         
-        # Get ML prediction if available
+        # Get ML prediction if available (via EnhancedMLConsensusEngine)
         prediction = None
-        if ml_classifier:
+        if ml_consensus:
             try:
-                prediction = ml_classifier.predict_single(features)
+                prediction = ml_consensus.calculate_enhanced_reputation(
+                    features.get("node_id", "unknown"), features
+                )
             except Exception as e:
                 logger.error(f"Error getting ML prediction: {e}")
         
@@ -1149,7 +1204,7 @@ async def receive_peer_report(payload: dict, request: Request):
     Returns:
         Status: accepted or rejected with reason
     """
-    global peer_reports, peer_public_keys, banned_nodes
+    global peer_reports, peer_public_keys, banned_nodes, pending_reports
     
     try:
         # Tag the report with who sent it (from HTTP header)
@@ -1173,28 +1228,49 @@ async def receive_peer_report(payload: dict, request: Request):
         # Check if we know this node's public key
         sender_pubkey = peer_public_keys.get(node_address)
         logger.info(f"Found sender_pubkey for {node_address}: {sender_pubkey is not None}")
+        
         if not sender_pubkey:
-            # For now, accept new nodes and store their public keys
-            # In production, this should require registration
-            sender_pubkey = payload.get("signature")  # This won't work for verification
-            # Better approach: extract from a registration endpoint first
-            logger.warning(f"Unknown node {node_address}, accepting with caution")
-            # Store public key for future verification
-            # Note: In production, nodes should register their public keys first
+            # Buffer the report until the public key arrives.
+            # BOUNDED: per-sender cap + sender-count cap + TTL expiry so an
+            # unregistered sender cannot grow this buffer without bound.
+            import time as _time
+            _now = _time.monotonic()
+            _queue = pending_reports.get(node_address)
+            if _queue is None:
+                if len(pending_reports) >= MAX_PENDING_SENDERS:
+                    logger.warning(
+                        f"Rejecting buffered report from {node_address}: "
+                        f"too many pending senders ({len(pending_reports)} >= {MAX_PENDING_SENDERS})"
+                    )
+                    return {"status": "rejected", "reason": "pending buffer sender limit reached"}
+                _queue = deque()
+                pending_reports[node_address] = _queue
+            else:
+                # Drop expired entries for this sender (timeout enforcement)
+                while _queue and (_now - _queue[0][0]) > PENDING_REPORT_TTL_S:
+                    _queue.popleft()
+            if len(_queue) >= MAX_PENDING_PER_SENDER:
+                logger.warning(
+                    f"Rejecting buffered report from unregistered node {node_address}: "
+                    f"per-sender buffer full ({len(_queue)} >= {MAX_PENDING_PER_SENDER})"
+                )
+                return {"status": "rejected", "reason": "pending buffer full for sender"}
+            _queue.append((_now, payload))
+            logger.info(f"Buffered report from unregistered node {node_address} (queue size: {len(_queue)})")
+            return {"status": "buffered", "reason": "awaiting public key registration", "report_hash": payload.get("report_hash", "unknown")[:16]}
         
         # Convert payload to MonitoringReport
         report = ReportVerifier.from_dict(payload)
         
         # Verify signature
-        if sender_pubkey and sender_pubkey != payload.get("signature"):
-            # Only verify if we have the real public key
-            try:
-                is_valid = ReportVerifier.verify(report, sender_pubkey)
-                if not is_valid:
-                    logger.warning(f"Signature invalid for {node_address}, accepting anyway for consensus testing")
-                    # is_valid = False  # comment this out to allow testing
-            except Exception:
-                pass  # accept report even if verification fails
+        try:
+            is_valid = ReportVerifier.verify(report, sender_pubkey)
+            if not is_valid:
+                logger.warning(f"Signature verification failed for {node_address}")
+                return {"status": "rejected", "reason": "invalid signature"}
+        except Exception as e:
+            logger.error(f"Signature verification error for {node_address}: {e}")
+            return {"status": "rejected", "reason": f"verification error: {str(e)}"}
         
         # Store verified report in epoch_manager (Phase 3)
         if epoch_manager:
@@ -1212,6 +1288,67 @@ async def receive_peer_report(payload: dict, request: Request):
     except Exception as e:
         logger.error(f"Error processing peer report: {e}")
         return {"status": "rejected", "reason": str(e)}
+
+async def flush_pending_reports(node_id: str):
+    """
+    Verify and process all pending reports from a node after its public key arrives.
+    Called after peer registration completes.
+    
+    Args:
+        node_id: Node whose pending reports should be flushed
+    """
+    global pending_reports, peer_public_keys, epoch_manager
+    
+    if node_id not in pending_reports:
+        return  # No pending reports for this node
+    
+    pubkey = peer_public_keys.get(node_id)
+    if not pubkey:
+        logger.warning(f"flush_pending_reports called for {node_id} but public key still missing")
+        return
+    
+    queue = pending_reports[node_id]
+    verified_count = 0
+    rejected_count = 0
+    expired_count = 0
+
+    logger.info(f"Flushing {len(queue)} pending reports from {node_id}")
+
+    while queue:
+        queued_ts, payload = queue.popleft()
+        # Timeout: drop entries that waited longer than the TTL without a key
+        import time as _time
+        if (_time.monotonic() - queued_ts) > PENDING_REPORT_TTL_S:
+            expired_count += 1
+            continue
+        try:
+            # Convert payload to MonitoringReport
+            report = ReportVerifier.from_dict(payload)
+            
+            # Verify signature with the now-known public key
+            is_valid = ReportVerifier.verify(report, pubkey)
+            
+            if is_valid:
+                # Store verified report in epoch_manager
+                if epoch_manager:
+                    await epoch_manager.add_report(asdict(report), is_own=False)
+                    verified_count += 1
+                else:
+                    # Fallback to peer_reports
+                    peer_reports.append(asdict(report))
+                    verified_count += 1
+            else:
+                logger.warning(f"Pending report from {node_id} failed signature verification")
+                rejected_count += 1
+                
+        except Exception as e:
+            logger.error(f"Error verifying pending report from {node_id}: {e}")
+            rejected_count += 1
+    
+    # Remove the queue for this node
+    del pending_reports[node_id]
+
+    logger.info(f"✅ Verified {verified_count} pending reports from {node_id} (rejected: {rejected_count}, expired: {expired_count})")
 
 @app.get("/reports/epoch/{epoch_id}")
 async def get_epoch_reports(epoch_id: int):
@@ -1275,6 +1412,9 @@ async def register_peer(payload: dict):
         peer_registry[node_id] = {"url": url, "public_key_hex": pubkey}
         peer_public_keys[node_id] = pubkey
         
+        # Flush any pending reports from this peer now that we have its public key
+        await flush_pending_reports(node_id)
+        
         if peer_client:
             try:
                 parsed = url.replace("http://", "").replace("https://", "")
@@ -1315,6 +1455,9 @@ async def receive_peer_message(payload: dict):
             # Store in peer_registry (one source of truth)
             peer_registry[node_id] = {"url": url, "public_key_hex": pubkey}
             peer_public_keys[node_id] = pubkey
+            
+            # Flush any pending reports from this peer now that we have its public key
+            await flush_pending_reports(node_id)
             
             logger.info(f"Registered peer {node_id} at {url} with public key {pubkey[:16]}...")
             

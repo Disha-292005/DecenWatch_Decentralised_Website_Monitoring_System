@@ -84,7 +84,7 @@ class EpochManager:
         self.slash_history = []  # history of slashing actions
         
         # Configuration
-        self.epoch_duration = 60  # seconds
+        self.epoch_duration = int(os.environ.get("EPOCH_DURATION", os.environ.get("MONITORING_INTERVAL", "60")))  # seconds
         self.epoch_verdicts = {}  # Initialize epoch verdicts dict
         self.min_peers_for_quorum = 1  # need reports from at least 1 other node (reduced for testing)
         self.quorum_threshold = 2/3  # 2/3 majority required
@@ -748,6 +748,19 @@ class EpochManager:
             url_clean = url.replace("https://", "").replace("http://", "")
             if sender in member_ids and any(su in url_clean for su in shard_urls_clean):
                 shard_reports.append(r)
+
+        # ROOT-CAUSE FIX: if the shard membership list is empty (first epoch
+        # before any reshuffle has run, or shard manager not yet seeded) the
+        # filter above yields nothing and consensus silently processes zero
+        # reports.  Fall back to the full accumulated report set so that
+        # process_epoch_consensus always receives real data.
+        if not shard_reports and all_reports_raw:
+            logger.warning(
+                f"Epoch {epoch_id} Shard {my_shard_id}: member_ids={member_ids} "
+                f"produced empty shard_reports from {len(all_reports_raw)} total reports. "
+                "Falling back to full report set for consensus."
+            )
+            shard_reports = all_reports_raw
 
         logger.info(f"[FLOW] Step 1: New Monitoring Data - Collected {len(shard_reports)} reports for Shard {my_shard_id}")
 

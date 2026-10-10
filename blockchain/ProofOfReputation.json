@@ -7,6 +7,7 @@
     "event NodeSlashed(string indexed,uint256,string,uint256 indexed)",
     "event ReportSubmitted(string indexed,bool)",
     "event ReputationUpdated(string indexed,uint256,uint256,uint256)",
+    "event WeightsUpdated(uint256,uint256)",
     "function addressToNodeId(address) view returns (string)",
     "function batchSlashNodes(string[],uint256[],string,uint256)",
     "function batchUpdateReputation(string[],uint256[],uint256[])",
@@ -23,21 +24,24 @@
     "function getWebsiteHistory(string) view returns (uint256[],bool[])",
     "function getWebsiteReport(string,uint256) view returns ((string,uint256,uint256,bool,uint256,uint256,uint256,string[]))",
     "function isNodeRegistered(string) view returns (bool)",
+    "function mlWeight() view returns (uint256)",
     "function nodeSlashHistory(string,uint256) view returns (string,uint256,string,uint256,uint256)",
     "function nodes(string) view returns (string,uint256,uint256,uint256,bool,uint256,uint256,uint256)",
     "function owner() view returns (address)",
     "function registerNode(string)",
     "function registeredNodes(uint256) view returns (string)",
     "function removeNode(string)",
+    "function setWeights(uint256,uint256)",
     "function slashHistory(uint256) view returns (string,uint256,string,uint256,uint256)",
     "function slashNode(string,uint256,string,uint256)",
     "function submitAggregatedReport(string,uint256,bool,uint256,uint256,uint256,string[])",
     "function submitEpochDecision(uint256,string[],uint256[],uint256[])",
     "function submitReport(string,bool)",
     "function transferOwnership(address)",
+    "function trustWeight() view returns (uint256)",
     "function updateReputation(string,uint256,uint256)",
     "function websiteEpochs(string,uint256) view returns (uint256)",
     "function websiteReports(string,uint256) view returns (string,uint256,uint256,bool,uint256,uint256,uint256)"
   ],
-  "address": "0x5FbDB2315678afecb367f032d93F642f64180aa3"
+  "address": "0xa513E6E4b8f2a923D98304ec87F64353C4D5C853"
 }

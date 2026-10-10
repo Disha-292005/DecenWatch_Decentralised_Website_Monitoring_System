@@ -1,0 +1,196 @@
+{
+  "ml_results": {
+    "random_forest": {
+      "accuracy": 99.88,
+      "precision": 100.0,
+      "recall": 99.5,
+      "f1": 99.75,
+      "roc_auc": 100.0,
+      "confusion_matrix": [
+        [
+          1200,
+          0
+        ],
+        [
+          2,
+          398
+        ]
+      ]
+    },
+    "isolation_forest": {
+      "accuracy": 81.25,
+      "precision": 57.14,
+      "recall": 100.0,
+      "f1": 72.73,
+      "roc_auc": 100.0
+    },
+    "graph_anomaly": {
+      "accuracy": 88.94,
+      "precision": 100.0,
+      "recall": 55.75,
+      "f1": 71.59,
+      "roc_auc": 93.79
+    },
+    "ensemble": {
+      "accuracy": 99.88,
+      "precision": 100.0,
+      "recall": 99.5,
+      "f1": 99.75,
+      "roc_auc": 99.88,
+      "confusion_matrix": [
+        [
+          1200,
+          0
+        ],
+        [
+          2,
+          398
+        ]
+      ],
+      "classification_report": "              precision    recall  f1-score   support\n\n      Honest       1.00      1.00      1.00      1200\n   Malicious       1.00      0.99      1.00       400\n\n    accuracy                           1.00      1600\n   macro avg       1.00      1.00      1.00      1600\nweighted avg       1.00      1.00      1.00      1600\n"
+    },
+    "test_set_size": 1600,
+    "train_set_size": 6400,
+    "malicious_pct_total": 25.0
+  },
+  "ml_hard_results": {
+    "dataset_info": {
+      "total": 4500,
+      "honest": 3000,
+      "malicious": 1500,
+      "malicious_pct": 33.3,
+      "ood_subtypes": [
+        "boundary-overlap (15%)",
+        "jitter-mimicry  (15%)  [OOD-A: honest mean + high jitter]",
+        "latency-camouflage (5%) [OOD-B: rt-features masked]",
+        "gradual-drift   (rem)  [OOD-C: features at decision boundary]"
+      ],
+      "noise_sigma": 0.04,
+      "seed": 99,
+      "note": "No samples from this dataset appear in training.  Models are applied with the scaler fitted on the original training split.  OOD patterns were absent from training data."
+    },
+    "random_forest": {
+      "accuracy": 93.36,
+      "precision": 100.0,
+      "recall": 80.07,
+      "f1": 88.93,
+      "roc_auc": 99.52,
+      "confusion_matrix": [
+        [
+          3000,
+          0
+        ],
+        [
+          299,
+          1201
+        ]
+      ]
+    },
+    "isolation_forest": {
+      "accuracy": 77.96,
+      "precision": 60.21,
+      "recall": 99.87,
+      "f1": 75.13,
+      "roc_auc": 99.46
+    },
+    "graph_anomaly": {
+      "accuracy": 76.64,
+      "precision": 100.0,
+      "recall": 29.93,
+      "f1": 46.07,
+      "roc_auc": 91.92
+    },
+    "ensemble": {
+      "accuracy": 93.36,
+      "precision": 100.0,
+      "recall": 80.07,
+      "f1": 88.93,
+      "roc_auc": 91.77,
+      "confusion_matrix": [
+        [
+          3000,
+          0
+        ],
+        [
+          299,
+          1201
+        ]
+      ]
+    }
+  },
+  "performance": {
+    "measured_tps": {
+      "avg_e2e_tps": 24.7752,
+      "peak_e2e_tps": 69.0736,
+      "peak_nodes": 20,
+      "peak_websites": 35,
+      "peak_rounds": 3,
+      "peak_reports": 2100,
+      "peak_elapsed_sec": 30.402,
+      "peak_consensus_rounds": 60,
+      "measurement_rows": 3,
+      "note": "Measured by ML_MINOR/measure_real_tps.py on an in-process 20-node cluster. Pipeline: Ed25519 signing \u2192 in-process peer delivery (add_report) \u2192 ML consensus (RF + ISO + Graph meta-learner). HTTP serialisation and Hardhat commit latency are excluded (reported separately in latency/blockchain rows above)."
+    },
+    "ml_inference": {
+      "rf_avg_ms": 31.89,
+      "iso_avg_ms": 15.42,
+      "total_avg_ms": 1515.14,
+      "total_min_ms": 133.16,
+      "total_max_ms": 3745.47,
+      "note": "Measured on real node experiments (June 2026)"
+    },
+    "throughput": {
+      "avg_reports_per_sec": 1.316,
+      "max_reports_per_sec": 2.2392,
+      "total_reports_e2_20nodes": 42,
+      "note": "Measured in simulated 10\u201350 node experiments on local hardware. Throughput = monitoring reports processed per second by the node cluster."
+    },
+    "latency": {
+      "consensus_avg_ms": 9550.4,
+      "consensus_min_ms": 1382.5,
+      "e2e_avg_sec": 109.2,
+      "e2e_min_sec": 32.7,
+      "blockchain_tx_avg_ms": 9550.4,
+      "note": "Measured across 10 experiment configurations (10\u201350 nodes, 3\u201316 shards)."
+    },
+    "blockchain": {
+      "tx_commit_avg_ms": 1387.1,
+      "tx_commit_min_ms": 454.2,
+      "tx_commit_max_ms": 6609.0,
+      "avg_gas_used": 1015655.0
+    }
+  },
+  "sharding": {
+    "scenarios": {
+      "A_Standard_BFT": {
+        "primary_shard_honest_pct": 75.0,
+        "other_shards_honest_pct": 75.0,
+        "tps_analytical": 62.5,
+        "description": "All nodes validate. No sharding. Baseline."
+      },
+      "B_Basic_Sharding": {
+        "primary_shard_honest_pct": 76.2,
+        "other_shards_honest_pct": 74.9,
+        "tps_analytical": 6250.0,
+        "description": "Random shard assignment. No reputation filtering."
+      },
+      "C_PoR_Sharding": {
+        "primary_shard_honest_pct": 99.9,
+        "other_shards_honest_pct": 0.2,
+        "tps_analytical": 8319.5,
+        "description": "PoR-based sharding. Only ALLOW-tier nodes in primary shard.",
+        "allow_nodes": 6001,
+        "quarantine_nodes": 1999
+      }
+    },
+    "tps_improvement_pct": 13211.1,
+    "shard_integrity_gain_pp": 24.9,
+    "note": "TPS values are computed using the analytical formula: TPS = base_capacity \u00d7 parallel_shards / validators_per_shard (base_capacity = 500,000). These are throughput-model estimates, not live hardware measurements."
+  },
+  "dataset": {
+    "total": 8000,
+    "honest": 6000,
+    "malicious": 2000,
+    "malicious_pct": 25.0
+  }
+}

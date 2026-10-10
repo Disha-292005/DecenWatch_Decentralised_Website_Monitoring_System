@@ -141,10 +141,11 @@ class TestFeatureExtraction(unittest.TestCase):
         actual_keys = list(features_passed.keys())
         self.assertEqual(actual_keys, expected_features)
         
-        # Verify features scaling (RIPE training dataset uses seconds, response_ms is in milliseconds)
-        # Latencies were generated around 100-200ms -> should be around 0.1-0.2 seconds
-        self.assertAlmostEqual(features_passed['avg_latency'], 0.1525, delta=0.05)
-        self.assertAlmostEqual(features_passed['max_latency'], 0.200, delta=0.05)
+        # Verify features are in MILLISECONDS - the unit the trained artifacts
+        # (rf_backbone scaler mean avg_latency=45.15) and the docs are defined in.
+        # Latencies were generated around 100-200ms -> avg stays ~152.5 ms.
+        self.assertAlmostEqual(features_passed['avg_latency'], 152.5, delta=50.0)
+        self.assertAlmostEqual(features_passed['max_latency'], 200.0, delta=50.0)
         self.assertEqual(features_passed['failure_rate'], 0.0)
 
     def test_deque_max_length_never_exceeds_50(self):

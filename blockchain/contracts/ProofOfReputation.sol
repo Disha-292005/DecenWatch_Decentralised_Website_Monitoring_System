@@ -3,8 +3,16 @@ pragma solidity ^0.8.19;
 
 /**
  * @title ProofOfReputation
- * @dev Smart contract for managing node reputation in decentralized monitoring system
- * Stores node reputations calculated as: PoR = 0.4 * monitoring_trust + 0.6 * ML_score
+ * @dev Smart contract for managing node reputation in decentralized monitoring system.
+ *
+ * On-chain PoR formula:
+ *   reputation = (monitoringTrust * trustWeight + mlScore * mlWeight) / 100
+ *
+ * trustWeight and mlWeight are stored as state variables (default 40 / 60).
+ * They are NOT empirically derived optima — they are a reasonable starting
+ * point.  The contract owner can update them at any time via setWeights()
+ * without a full redeploy.  Off-chain nodes read the equivalent values from
+ * POR_TRUST_WEIGHT / POR_ML_WEIGHT in .env.
  */
 contract ProofOfReputation {
     
@@ -28,11 +36,18 @@ contract ProofOfReputation {
     
     // Contract owner
     address public owner;
-    
+
+    // PoR weight split (must sum to 100).
+    // Default: trustWeight=40, mlWeight=60.
+    // Not empirically derived optima — adjust via setWeights() without redeploy.
+    uint256 public trustWeight = 40;
+    uint256 public mlWeight    = 60;
+
     // Events
     event NodeRegistered(string indexed nodeId, address indexed registrar);
     event ReputationUpdated(string indexed nodeId, uint256 newReputation, uint256 monitoringTrust, uint256 mlScore);
     event ReportSubmitted(string indexed nodeId, bool success);
+    event WeightsUpdated(uint256 newTrustWeight, uint256 newMlWeight);
     
     // Modifiers
     modifier onlyOwner() {
@@ -105,8 +120,10 @@ contract ProofOfReputation {
         require(monitoringTrust <= 1000, "Monitoring trust must be <= 1000");
         require(mlScore <= 1000, "ML score must be <= 1000");
         
-        // Calculate PoR: PoR = 0.4 * monitoring_trust + 0.6 * ML_score
-        uint256 newReputation = (monitoringTrust * 40 + mlScore * 60) / 100;
+        // Calculate PoR using the current on-chain weight split.
+        // Weights are set at deployment (trustWeight=40, mlWeight=60 by default)
+        // and can be updated by the owner via setWeights() without redeploying.
+        uint256 newReputation = (monitoringTrust * trustWeight + mlScore * mlWeight) / 100;
         
         // Update node data
         nodes[nodeId].monitoringTrust = monitoringTrust;
@@ -129,7 +146,7 @@ contract ProofOfReputation {
             require(monitoringTrusts[i] <= 1000, "Monitoring trust must be <= 1000");
             require(mlScores[i] <= 1000, "ML score must be <= 1000");
 
-            uint256 newReputation = (monitoringTrusts[i] * 40 + mlScores[i] * 60) / 100;
+            uint256 newReputation = (monitoringTrusts[i] * trustWeight + mlScores[i] * mlWeight) / 100;
 
             nodes[nodeIds[i]].monitoringTrust = monitoringTrusts[i];
             nodes[nodeIds[i]].mlScore = mlScores[i];
@@ -295,6 +312,27 @@ contract ProofOfReputation {
         }
     }
     
+    /**
+     * @dev Update the PoR weight split (owner only).
+     *
+     * trustWeight and mlWeight must be positive integers that sum to exactly
+     * 100.  Changing these values affects all subsequent updateReputation and
+     * batchUpdateReputation calls — no redeploy required.
+     *
+     * These defaults (40 / 60) are not empirically derived optima; use this
+     * function to tune the split once empirical evidence is available.
+     *
+     * @param newTrustWeight Percentage weight for the monitoring-trust signal (1–99)
+     * @param newMlWeight    Percentage weight for the ML confidence score (1–99)
+     */
+    function setWeights(uint256 newTrustWeight, uint256 newMlWeight) external onlyOwner {
+        require(newTrustWeight > 0 && newMlWeight > 0,    "Weights must be positive");
+        require(newTrustWeight + newMlWeight == 100,       "Weights must sum to 100");
+        trustWeight = newTrustWeight;
+        mlWeight    = newMlWeight;
+        emit WeightsUpdated(newTrustWeight, newMlWeight);
+    }
+
     /**
      * @dev Transfer ownership of the contract
      * @param newOwner Address of the new owner

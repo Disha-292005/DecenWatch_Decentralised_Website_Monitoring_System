@@ -25,7 +25,8 @@ NODE_MODE = os.environ.get('NODE_MODE', 'honest').lower()
 
 def get_current_epoch():
     """Get current epoch ID"""
-    return int(time.time() // 60)  # 60-second epochs
+    duration = int(os.environ.get("EPOCH_DURATION", os.environ.get("MONITORING_INTERVAL", "60")))
+    return int(time.time() // duration)
 
 def get_latest_results():
     """Get latest monitoring results (module-level function)"""
@@ -48,6 +49,11 @@ def get_node_role(node_id: Optional[str]) -> str:
     if not node_id:
         return os.environ.get('NODE_MODE', 'honest').lower()
     
+    # Allow explicit environment override per node (e.g. NODE_ROLE_NODE_4=malicious)
+    env_override = os.environ.get(f"NODE_ROLE_{node_id.upper()}") or os.environ.get("NODE_ROLE")
+    if env_override:
+        return env_override.lower()
+    
     import random
     rng = random.Random(42)
     ports = list(range(8005, 8025))
@@ -56,7 +62,8 @@ def get_node_role(node_id: Optional[str]) -> str:
     
     try:
         node_suffix = node_id.split('_')[-1]
-        port = int(node_suffix)
+        raw_num = int(node_suffix)
+        port = raw_num + 8004 if raw_num <= 24 else raw_num
         if port in shuffled_ports:
             idx = shuffled_ports.index(port)
             if idx < 3:
@@ -171,7 +178,7 @@ class WebsiteMonitor:
         start_time = time.time()
         
         role = get_node_role(self.node_id or MY_NODE_ID)
-        is_malicious = role in ['anomalous_malicious', 'sleeper_malicious']
+        is_malicious = role in ['malicious', 'sleeper_malicious']
         
         try:
             # Parse URL
@@ -236,8 +243,16 @@ class WebsiteMonitor:
             if results['total_time_ms'] is not None and results['total_time_ms'] > 0:
                 results['total_time_ms'] *= random.uniform(0.98, 1.02)
 
-            # Anomalous malicious behavior: 3-10% elevated latency, 3-10% failure rate
-            if role == 'anomalous_malicious':
+            # Flaky honest node: 15% random network dropouts (10-20% range)
+            if role in ['flaky_honest', 'honest_15pct']:
+                if results['status'] == 'success' and random.random() < 0.15:
+                    results['http_status'] = 500
+                    results['status'] = 'error'
+                    results['error'] = 'Transient network error (15% injected failure)'
+                    logger.warning(f"[FLAKY HONEST] Injected 15% network failure for {url}")
+
+            # Subtle / Anomalous malicious behavior: 3-10% elevated latency, 3-10% failure rate
+            if role in ['anomalous_malicious', 'subtle_malicious']:
                 if results['response_time_ms'] is not None and results['response_time_ms'] > 0:
                     results['response_time_ms'] *= (1.0 + random.uniform(0.03, 0.10))
                 if results['total_time_ms'] is not None and results['total_time_ms'] > 0:
@@ -247,10 +262,10 @@ class WebsiteMonitor:
                 if results['status'] == 'success' and random.random() < random.uniform(0.03, 0.10):
                     results['http_status'] = 500
                     results['status'] = 'error'
-                    results['error'] = 'Connection reset by peer (simulated anomaly)'
-                    logger.warning(f"[ANOMALOUS MALICIOUS] Forced request failure for {url}")
+                    results['error'] = 'Connection reset by peer (simulated subtle anomaly)'
+                    logger.warning(f"[SUBTLE MALICIOUS] Forced subtle request failure for {url}")
             
-            # MALICIOUS NODE BEHAVIOR: Generate false reports (always lies)
+            # BLATANT MALICIOUS NODE BEHAVIOR: Generate false reports (always lies)
             if is_malicious and results['status'] == 'success':
                 # Force failure/anomaly for simulation speed
                 malicious_type = random.choice(['down', 'slow', 'ssl_invalid'])

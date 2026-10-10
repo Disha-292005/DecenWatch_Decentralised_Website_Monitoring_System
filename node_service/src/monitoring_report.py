@@ -237,18 +237,14 @@ class ReportVerifier:
 
 _epoch_override = None
 
-def current_epoch(window_seconds: int = 60) -> int:
+def current_epoch(window_seconds: Optional[int] = None) -> int:
     """
     All nodes produce the same epoch_id within the same time window.
-    
-    Args:
-        window_seconds: Duration of each epoch (default: 60 seconds)
-        
-    Returns:
-        Current epoch number (unix_time // window_seconds)
     """
     if _epoch_override is not None:
         return _epoch_override
+    if window_seconds is None:
+        window_seconds = int(os.environ.get("EPOCH_DURATION", os.environ.get("MONITORING_INTERVAL", "60")))
     return int(time.time()) // window_seconds
 
 

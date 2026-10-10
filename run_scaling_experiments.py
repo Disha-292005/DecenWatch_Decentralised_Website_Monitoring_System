@@ -232,7 +232,20 @@ class ScalingExperimentRunner:
         monitoring_report._epoch_override = epoch_id
         
         # Step 2: Shard Formation
+        # ROOT-CAUSE FIX for empty shard_reports: on_epoch_complete() reads
+        # reputations out of each node's ML engine, but on a fresh run every
+        # engine starts with empty reputation maps, so the reshuffle is
+        # skipped ("no reputation data"), assignment stays empty, gossip has
+        # no shard peers to send to, and the shard_reports filter matches
+        # nothing.  Seed every engine with the neutral prior (0.90) for all
+        # N nodes first so each shard manager computes the same deterministic
+        # assignment (identical input -> identical reshuffle on every node).
         shard_creation_start = time.time()
+        _seed_reps = {f"node_{i+1}": 0.90 for i in range(num_nodes)}
+        for nd in nodes:
+            for _nid, _rep in _seed_reps.items():
+                nd["ml_engine"].reputation.setdefault(_nid, _rep)
+                nd["ml_engine"].ewma_reputations.setdefault(_nid, _rep)
         for nd in nodes:
             # Run sharding allocation
             nd["epoch_manager"].shard_manager.on_epoch_complete(epoch_id, nd["ml_engine"], nd["blockchain_client"])
@@ -269,17 +282,24 @@ class ScalingExperimentRunner:
                 import hashlib
                 h = int(hashlib.sha256(node_id.encode()).hexdigest(), 16)
                 shard_id = h % shard_count
-                
+
             assigned_urls = em.shard_manager.get_shard_urls(shard_id, websites)
-            
+
             # Monitor Websites
             monitor = node_data["monitor"]
             monitor.set_node_id(node_id)
             monitor.set_node_mode(node_data["mode"])
-            
+
             async with monitor:
                 results = await monitor.monitor_multiple_websites(assigned_urls)
-                
+
+            # NOTE: EpochManager.own_reports[epoch] holds a SINGLE report, so
+            # calling add_report(is_own=True) per URL would keep only the last
+            # URL's report.  Accumulate every owned report locally as well and
+            # return the full list; the ML stage below uses it together with
+            # gossiped peer reports.
+            owned_reports = []
+
             # Process & sign reports
             for result in results:
                 # Add check parameters
@@ -301,18 +321,20 @@ class ScalingExperimentRunner:
                 
                 # Add own report to local epoch manager
                 await em.add_report(asdict(signed_report), is_own=True)
-                
+                owned_reports.append(asdict(signed_report))
+
                 # Gossip signed reports inside shard
                 shard_members = shards_info.get(str(shard_id), {}).get("members", [])
                 shard_member_ids = [m["node_id"] for m in shard_members if m["node_id"] != node_id]
                 shard_peer_urls = [f"http://localhost:{n['port']}" for n in nodes if n["node_id"] in shard_member_ids]
-                
+
                 await mock_broadcast_report(None, signed_report, shard_peer_urls)
-                
-            return len(results)
-            
+
+            return owned_reports
+
         monitoring_results = await asyncio.gather(*[node_monitor_assigned_urls(n) for n in nodes])
-        total_reports_processed = sum(monitoring_results)
+        owned_by_node = {nd["node_id"]: owned for nd, owned in zip(nodes, monitoring_results)}
+        total_reports_processed = sum(len(o) for o in monitoring_results)
         monitoring_latency = (time.time() - monitoring_start) * 1000
         
         # Step 5 & 6 & 7: Feature Extraction + Hybrid ML Inference
@@ -321,35 +343,58 @@ class ScalingExperimentRunner:
         rf_time, iso_time, graph_time, meta_time, feature_extraction_latency = 0.0, 0.0, 0.0, 0.0, 0.0
         
         node_ml_scores = {}
+        shard_empty_fallbacks = 0
+        nodes_with_reports = 0
+        total_inference_reports = 0
         for nd in nodes:
             # We measure features extraction & ML time
             ml_eng = nd["ml_engine"]
             em = nd["epoch_manager"]
-            
+
             my_shard_id = em.shard_manager.get_node_shard(nd["node_id"])
             if my_shard_id is None:
                 my_shard_id = 0
-            
+
             shard_members = shards_info.get(str(my_shard_id), {}).get("members", [])
             shard_member_ids = [m["node_id"] for m in shard_members]
-            
-            # Filter reports
+
+            # Reports this node actually observed: gossiped peer reports plus
+            # EVERY owned report (the local list, not the single-slot
+            # own_reports[epoch] which retains only the last URL).
             reports = em.epoch_reports.get(epoch_id, [])
-            own_rep = em.own_reports.get(epoch_id)
-            all_reps = reports.copy()
-            if own_rep:
-                all_reps.append(own_rep)
-                
+            owned = owned_by_node.get(nd["node_id"], [])
+            all_reps = list(reports) + list(owned)
+
             shard_reports = [r for r in all_reps if (r.get("node_address") or r.get("node_id")) in shard_member_ids]
-            
-            if not shard_reports:
+
+            # Prefer the shard-scoped set (the original design).  Fall back to
+            # the node's full observed set only when the shard intersection is
+            # empty, and count it so the log shows whether the root cause
+            # (empty shards / no gossip) has regressed.
+            if shard_reports:
+                inference_reports = shard_reports
+            else:
+                inference_reports = all_reps
+                shard_empty_fallbacks += 1
+
+            if not inference_reports:
                 continue
-                
+
+            nodes_with_reports += 1
+            total_inference_reports += len(inference_reports)
+
             # Feature extraction
             fe_start = time.time()
             features_list = []
-            for r in shard_reports:
+            for r in inference_reports:
                 feat = ml_eng.extract_features_from_report(r)
+                # extract_features_from_report() does not stamp the sender id;
+                # without it the meta-learner loop below cannot attribute
+                # scores to nodes (node_ml_scores stayed empty, meta_time 0).
+                _sender = (r.get("node_address") or r.get("node_id")
+                           or r.get("sender_id") or r.get("received_from"))
+                if _sender and not feat.get("node_id"):
+                    feat["node_id"] = _sender
                 features_list.append(feat)
             feature_extraction_latency = (time.time() - fe_start) * 1000
             
@@ -366,54 +411,89 @@ class ScalingExperimentRunner:
                 rf_probs = rf_all_probs[:, honest_class_idx]
             rf_time += (time.time() - rf_start) * 1000
             
-            # IF inference
+            # IF inference - mirrors the runtime path exactly
+            # (ml_consensus_engine.calculate_batch_reputation): when the ISO
+            # artifact says use_rf_scaler, the ISO input is the RF-scaled row
+            # sliced to the 6 behavioural columns, NOT an independent
+            # iso_scaler.transform() of raw values (that produced benchmark
+            # iso_norm values 0.80-0.98 vs 0.00-0.03 at runtime).
             iso_start = time.time()
             if ml_eng.models_loaded:
                 iso_matrix = np.array([[float(feat.get(col, 0.0)) for col in ml_eng.behavioral_cols] for feat in features_list])
-                if ml_eng.iso_scaler and hasattr(ml_eng.iso_scaler, 'mean_'):
+                if ml_eng.iso_use_rf_scaler and hasattr(ml_eng.rf_scaler, 'mean_'):
+                    iso_scaled = rf_scaled[:, [0, 1, 2, 5, 6, 7]]
+                elif ml_eng.iso_scaler and hasattr(ml_eng.iso_scaler, 'mean_'):
                     iso_scaled = ml_eng.iso_scaler.transform(iso_matrix)
                 else:
                     iso_scaled = iso_matrix
                 iso_scores = -ml_eng.iso_model.decision_function(iso_scaled)
             iso_time += (time.time() - iso_start) * 1000
             
-            # Graph trust / page rank
+            # Graph trust / peer-deviation anomaly (timed properly)
+            # Always runs — uses inference_reports (all_reps) for full cross-shard visibility.
             g_start = time.time()
-            # Adjacency matrices of agreements
-            for feat in features_list:
-                node_id = feat.get('node_id') or feat.get('node_address')
-                if node_id:
-                    ml_eng.graph.add_node(node_id)
+            # 1. Rebuild the interaction graph for this epoch's reports
+            ml_eng._update_interaction_graph(inference_reports)
+            # 2. Recompute PageRank + degree trust scores
+            ml_eng.graph_trust_scores = ml_eng._calculate_graph_trust_scores()
+            # 3. Compute z-score peer-deviation anomaly scores (the actual graph detector)
+            _sender_ids = [
+                f.get('node_id') or f.get('node_address')
+                for f in features_list
+                if f.get('node_id') or f.get('node_address')
+            ]
+            ml_eng.compute_graph_anomaly_scores(_sender_ids, inference_reports)
             graph_time += (time.time() - g_start) * 1000
             
-            # Meta-learner
+            # Meta-learner (timed separately)
             meta_start = time.time()
             if ml_eng.models_loaded:
-                # Update reputations
                 for i, feat in enumerate(features_list):
                     node_id = feat.get('node_id') or feat.get('node_address')
                     if node_id:
-                        iso_norm = float(np.clip((iso_scores[i] - ml_eng.iso_min) / (ml_eng.iso_max - ml_eng.iso_min + 1e-12), 0.0, 1.0))
+                        iso_norm = float(np.clip(
+                            (iso_scores[i] - ml_eng.iso_min) / (ml_eng.iso_max - ml_eng.iso_min + 1e-12),
+                            0.0, 1.0
+                        ))
                         ml_eng.anomaly_probabilities[node_id] = iso_norm
-                        prev_rep = ml_eng.ewma_reputations.get(node_id, 0.95)
-                        g_trust = ml_eng.graph_trust_scores.get(node_id, 0.95)
-                        
-                        reputation = (ml_eng.w1 * prev_rep) + (ml_eng.w2 * g_trust) + (ml_eng.w3 * rf_probs[i]) + (ml_eng.w4 * (1.0 - iso_norm))
-                        reputation = float(np.clip(reputation, 0.0, 1.0))
-                        
+                        prev_rep  = ml_eng.ewma_reputations.get(node_id, 0.95)
+                        g_anom    = ml_eng.graph_anomaly_scores.get(node_id, 0.5)
+
+                        # Use the actual meta-learner when available; fall back to weighted fusion
+                        if ml_eng.meta_model is not None:
+                            meta_feat = np.array([[rf_probs[i], iso_norm, g_anom]])
+                            meta_p    = ml_eng.meta_model.predict_proba(meta_feat)[0]
+                            reputation = float(meta_p[0])   # P(honest)
+                        else:
+                            g_trust    = ml_eng.graph_trust_scores.get(node_id, 0.95)
+                            reputation = float(np.clip(
+                                (ml_eng.w1 * prev_rep)
+                                + (ml_eng.w2 * (1.0 - g_anom))
+                                + (ml_eng.w3 * rf_probs[i])
+                                + (ml_eng.w4 * (1.0 - iso_norm)),
+                                0.0, 1.0
+                            ))
+
                         ml_eng.reputation[node_id] = reputation
                         ml_eng.apply_ewma_smoothing(node_id, reputation)
-                        
+
                         node_ml_scores[node_id] = {
-                            "rf_prob": float(rf_probs[i]),
-                            "iso_norm": float(iso_norm),
-                            "g_trust": float(g_trust),
+                            "rf_prob":    float(rf_probs[i]),
+                            "iso_norm":   float(iso_norm),
+                            "g_anom":     float(g_anom),
                             "reputation": float(reputation),
-                            "mode": next((n["mode"] for n in nodes if n["node_id"] == node_id), "honest")
+                            "mode": next((n["mode"] for n in nodes if n["node_id"] == node_id), "honest"),
                         }
             meta_time += (time.time() - meta_start) * 1000
             
         total_ml_latency = (time.time() - ml_start) * 1000
+        logger.info(
+            f"ML coverage: {nodes_with_reports}/{num_nodes} nodes with reports, "
+            f"{total_inference_reports} inference reports, "
+            f"{shard_empty_fallbacks} shard-empty fallbacks, "
+            f"{len(node_ml_scores)} scored nodes "
+            f"(rf={rf_time:.1f}ms iso={iso_time:.1f}ms graph={graph_time:.1f}ms meta={meta_time:.1f}ms)"
+        )
         
         # Step 8: Leader Election
         leader_election_start = time.time()
@@ -550,8 +630,8 @@ class ScalingExperimentRunner:
                     elif not is_act_mal and not is_pred_if: tn_if += 1
                     elif is_act_mal and not is_pred_if: fn_if += 1
                     
-                    # Graph Anomaly score
-                    is_pred_g = (1.0 - scores["g_trust"] >= 0.5)
+                    # Graph anomaly score (higher = more anomalous / malicious)
+                    is_pred_g = (scores["g_anom"] >= 0.5)
                     if is_act_mal and is_pred_g: tp_g += 1
                     elif not is_act_mal and is_pred_g: fp_g += 1
                     elif not is_act_mal and not is_pred_g: tn_g += 1
@@ -639,6 +719,15 @@ class ScalingExperimentRunner:
             "shard_takeover_probability": shard_takeover_probability,
             "false_positive_rate": false_positive_rate,
             "false_negative_rate": false_negative_rate,
+
+            # Per-node ML feature triples produced by the engine this epoch.
+            # Keyed by node_id; each value has:
+            #   rf_prob  — RF P(honest), iso_norm — ISO anomaly norm [0,1],
+            #   g_anom   — graph peer-deviation anomaly [0,1], mode — honest|malicious
+            # Used by scripts/retrain_meta_from_empirical.py to build the
+            # meta-learner training set from real engine output rather than
+            # hand-picked synthetic means.
+            "node_ml_scores": node_ml_scores,
         }
 
     def save_to_csv(self, filename: str, experiment_data: Dict, metric: str, value: float):
@@ -659,6 +748,59 @@ class ScalingExperimentRunner:
                 metric,
                 value
             ])
+
+    def save_meta_features_csv(self, experiment_data: Dict):
+        """
+        Append per-node (rf_prob_honest, iso_norm, graph_anomaly, label) rows
+        to results/meta_features.csv after each experiment run.
+
+        This is the only place that records real engine output for the three
+        meta-learner input features.  scripts/retrain_meta_from_empirical.py
+        reads this file to build the empirically-grounded training set.
+
+        Columns
+        -------
+        timestamp        : ISO-8601 run timestamp
+        experiment_id    : E1/E2/... or ATTACK
+        attack_rate      : fraction of nodes configured as malicious (0.0-1.0)
+        node_id          : node identifier (node_1 … node_N)
+        rf_prob_honest   : RF P(honest) output for this node this epoch
+        iso_norm         : ISO anomaly score normalised to [0, 1]
+        graph_anomaly    : peer-deviation z-score anomaly [0, 1]
+        label            : 0 = honest, 1 = malicious (ground-truth from simulation)
+        """
+        node_ml_scores = experiment_data.get("node_ml_scores", {})
+        if not node_ml_scores:
+            return
+
+        filepath  = os.path.join("results", "meta_features.csv")
+        file_exists = os.path.exists(filepath)
+        timestamp = datetime.now().isoformat()
+        exp_id    = experiment_data["experiment_id"]
+        # Infer attack_rate from the node modes present
+        modes = [v["mode"] for v in node_ml_scores.values()]
+        n_mal = sum(1 for m in modes if m == "malicious")
+        attack_rate = round(n_mal / len(modes), 4) if modes else 0.0
+
+        with open(filepath, "a", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            if not file_exists:
+                writer.writerow([
+                    "timestamp", "experiment_id", "attack_rate",
+                    "node_id", "rf_prob_honest", "iso_norm", "graph_anomaly", "label"
+                ])
+            for node_id, scores in node_ml_scores.items():
+                label = 1 if scores.get("mode") == "malicious" else 0
+                writer.writerow([
+                    timestamp,
+                    exp_id,
+                    attack_rate,
+                    node_id,
+                    round(scores.get("rf_prob", 0.0), 6),
+                    round(scores.get("iso_norm", 0.0), 6),
+                    round(scores.get("g_anom",  0.0), 6),
+                    label,
+                ])
 
     def execute_all_experiments(self):
         """Execute E1 to E5 scaling experiments and logs to CSVs"""
@@ -707,6 +849,9 @@ class ScalingExperimentRunner:
             self.save_to_csv("ml.csv", res, "graph_time_ms", res["graph_time_ms"])
             self.save_to_csv("ml.csv", res, "meta_time_ms", res["meta_time_ms"])
             self.save_to_csv("ml.csv", res, "total_ml_time_ms", res["total_ml_time_ms"])
+
+            # Meta-features: per-node (rf_prob, iso_norm, graph_anomaly, label)
+            self.save_meta_features_csv(res)
             
             # Blockchain.csv
             self.save_to_csv("blockchain.csv", res, "tx_time_ms", res["tx_time_ms"])
@@ -735,6 +880,9 @@ class ScalingExperimentRunner:
             self.save_to_csv("attack.csv", res, "false_positive_rate", res["false_positive_rate"])
             self.save_to_csv("attack.csv", res, "false_negative_rate", res["false_negative_rate"])
             self.save_to_csv("attack.csv", res, "attack_rate", rate)
+
+            # Meta-features: per-node (rf_prob, iso_norm, graph_anomaly, label)
+            self.save_meta_features_csv(res)
             
             time.sleep(1)
 

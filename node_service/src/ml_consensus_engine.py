@@ -51,9 +51,55 @@ class EnhancedMLConsensusEngine:
     QUARANTINE = "QUARANTINE"
     SLASHED = "SLASHED"
     
+    @staticmethod
+    def _read_ewma_alpha(constructor_alpha: float) -> float:
+        """
+        Resolve the EWMA smoothing factor.
+
+        Priority (highest first):
+          1. Value passed explicitly to __init__ (only used by tests / benchmarks
+             that hard-code a specific alpha).
+          2. MONITORING_EWMA_ALPHA environment variable.
+          3. Hard-coded default of 0.3.
+
+        The default (0.3) is not an empirically derived optimum — it is a
+        reasonable starting point.  Set MONITORING_EWMA_ALPHA in .env and
+        restart the node to change reputation smoothing without touching code.
+
+        Range: (0, 1).  Values closer to 1 react faster to new data;
+        values closer to 0 smooth more heavily.
+        """
+        # If a non-default value was passed in code, honour it (e.g. tests).
+        if constructor_alpha != 0.3:
+            return constructor_alpha
+
+        raw = os.getenv("MONITORING_EWMA_ALPHA", "").strip()
+        if not raw:
+            return 0.3  # env not set — use default
+
+        try:
+            val = float(raw)
+        except ValueError:
+            logger.warning(
+                f"MONITORING_EWMA_ALPHA='{raw}' is not a valid float — "
+                "falling back to default 0.3."
+            )
+            return 0.3
+
+        if not (0.0 < val < 1.0):
+            logger.warning(
+                f"MONITORING_EWMA_ALPHA={val} is outside (0, 1) — "
+                "falling back to default 0.3."
+            )
+            return 0.3
+
+        return val
+
     def __init__(self, node_id: str, alpha: float = 0.3, iso_contamination: float = 0.15):
         self.node_id = node_id
-        self.alpha = alpha  # EWMA smoothing factor
+        # EWMA smoothing factor — resolved from env or constructor argument.
+        # Default 0.3 is not empirically optimised; see _read_ewma_alpha().
+        self.alpha = self._read_ewma_alpha(alpha)
         self.iso_contamination = iso_contamination
         
         # History buffers
@@ -70,6 +116,7 @@ class EnhancedMLConsensusEngine:
         self.meta_model = None  # Gradient Boosting meta-learner
         self.rf_scaler = None
         self.iso_scaler = None
+        self.iso_use_rf_scaler = False  # set by load_enhanced_models when use_rf_scaler flag found
         self.models_loaded = False
         
         # Feature columns
@@ -88,6 +135,9 @@ class EnhancedMLConsensusEngine:
         # Graph for network analysis
         self.graph = nx.DiGraph()
         self.graph_trust_scores = {}
+        # Per-epoch peer-deviation anomaly scores (node_id -> [0,1], higher = more anomalous).
+        # Populated by compute_graph_anomaly_scores() on every epoch before batch inference.
+        self.graph_anomaly_scores: Dict[str, float] = {}
         
         # Graph trust weights
         self.w1 = 0.30  # ReputationScore weight
@@ -393,21 +443,48 @@ class EnhancedMLConsensusEngine:
                 self.iso_min = iso_min_saved
                 self.iso_max = iso_max_saved
             
-            # Load Gradient Boosting meta-learner if available
-            meta_path = os.path.join(model_path, 'meta_learner.joblib')
-            if os.path.exists(meta_path):
+            # Reload ISO artifact after potential recalibration so we get
+            # the updated iso_min/iso_max and use_rf_scaler flag.
+            iso_artifact_reloaded = joblib.load(os.path.join(model_path, 'iso_backbone.joblib'))
+            if 'iso_min' in iso_artifact_reloaded:
+                self.iso_min = iso_artifact_reloaded['iso_min']
+                self.iso_max = iso_artifact_reloaded['iso_max']
+                logger.info(f"✅ ISO bounds reloaded: min={self.iso_min:.6f}, max={self.iso_max:.6f}")
+            # Flag: ISO expects RF-scaler-preprocessed inputs
+            self.iso_use_rf_scaler = iso_artifact_reloaded.get('use_rf_scaler', False)
+            if self.iso_use_rf_scaler:
+                logger.info("✅ ISO will use RF scaler for input preprocessing")
+
+            # Load Gradient Boosting meta-learner if available.
+            # Try candidate filenames in order of preference.
+            _meta_candidates = [
+                'meta_learner.joblib',       # canonical name (written by retrain script)
+                'meta_backbone.joblib',      # legacy name (may be corrupt on sklearn>=1.9)
+                'meta_stack.joblib',         # older legacy name
+            ]
+            self.meta_model = None
+            for _fname in _meta_candidates:
+                meta_path = os.path.join(model_path, _fname)
+                if not os.path.exists(meta_path):
+                    continue
                 try:
                     meta_artifact = joblib.load(meta_path)
                     if isinstance(meta_artifact, dict):
                         self.meta_model = meta_artifact['model']
                     else:
                         self.meta_model = meta_artifact
-                    logger.info("✅ Loaded Gradient Boosting meta-learner")
-                except Exception as e:
-                    logger.warning(f"⚠️ Could not load meta-learner: {e}")
+                    # Quick sanity check: must have predict_proba
+                    import numpy as _np
+                    _test = _np.array([[0.7, 0.3, 0.1]])
+                    _p = self.meta_model.predict_proba(_test)
+                    assert _p.shape[1] >= 2, "meta-learner must output >=2 classes"
+                    logger.info(f"✅ Loaded Gradient Boosting meta-learner from {_fname}")
+                    break
+                except Exception as _e:
+                    logger.warning(f"⚠️ Could not load meta-learner from {_fname}: {_e}")
                     self.meta_model = None
-            else:
-                logger.info("ℹ️ No meta-learner found, using RF+ISO fusion only")
+            if self.meta_model is None:
+                logger.info("ℹ️ No usable meta-learner found, using RF+ISO weighted fusion only")
             
             # CRITICAL FIX: Add compatibility aliases for epoch_manager integration
             self.feature_cols = self.rf_feature_cols  # Alias for epoch_manager
@@ -451,14 +528,8 @@ class EnhancedMLConsensusEngine:
             logger.error(f"Error updating reputation for {node_id}: {e}")
     
     def apply_mitigation_policy(self, reputation_score: float, node_id: Optional[str] = None) -> MitigationDecision:
-        """Apply 4-tier mitigation policy from ML_MINOR"""
+        """Apply 4-tier mitigation policy from ML_MINOR based on smoothed ML reputation"""
         effective_score = reputation_score
-        if node_id is not None:
-            g_score = self.graph_trust_scores.get(node_id, 0.95)
-            if g_score < 0.3:
-                effective_score = min(effective_score, self.SUSPICIOUS_T)
-                logger.info(f"Node {node_id} demoted due to low Graph Trust Score ({g_score:.4f} < 0.3)")
-                
         if effective_score > self.HEALTHY_T:
             return MitigationDecision(status="HEALTHY", action="ALLOW", shard="PRIMARY")
         elif effective_score > self.SUSPICIOUS_T:
@@ -474,6 +545,7 @@ class EnhancedMLConsensusEngine:
 
     def calculate_batch_reputation(self, features_list: List[Dict]) -> List[float]:
         """Vectorized batch reputation calculation for high performance"""
+        self.last_batch_scores = {}
         if not features_list:
             return []
         
@@ -504,13 +576,18 @@ class EnhancedMLConsensusEngine:
                 iso_data.append(row)
             
             iso_matrix = np.array(iso_data)
-            if self.iso_scaler and hasattr(self.iso_scaler, 'mean_'):
-                iso_scaled = self.iso_scaler.transform(iso_matrix)
+            # If use_rf_scaler flag is set, preprocess ISO inputs with the RF scaler
+            # (extract the 6 behavioral columns from the full 8-feature RF-scaled matrix)
+            if self.iso_use_rf_scaler and hasattr(self.rf_scaler, 'mean_'):
+                # Re-scale the full RF matrix and pick ISO columns (indices 0,1,2,5,6,7)
+                iso_matrix_scaled = rf_scaled[:, [0, 1, 2, 5, 6, 7]]
+            elif self.iso_scaler and hasattr(self.iso_scaler, 'mean_'):
+                iso_matrix_scaled = self.iso_scaler.transform(iso_matrix)
             else:
-                iso_scaled = iso_matrix
+                iso_matrix_scaled = iso_matrix
                 
             # Batch ISO Prediction
-            iso_scores = -self.iso_model.decision_function(iso_scaled)
+            iso_scores = -self.iso_model.decision_function(iso_matrix_scaled)
             iso_norms = np.clip((iso_scores - self.iso_min) / (self.iso_max - self.iso_min + 1e-12), 0.0, 1.0)
             
             for i, feat in enumerate(features_list):
@@ -518,26 +595,52 @@ class EnhancedMLConsensusEngine:
                 if node_id:
                     self.anomaly_probabilities[node_id] = float(iso_norms[i])
             
-            # Extract previous reputations and graph trust scores
+            # Extract previous reputations and graph anomaly scores.
+            # graph_anomaly_scores is a direct anomaly signal [0,1] (higher = more anomalous),
+            # pre-computed by compute_graph_anomaly_scores() each epoch.
+            # Fall back to 0.5 (neutral) for nodes not yet in the interaction graph.
             prev_reps = []
             graph_trusts = []
+            graph_anomalies = []
             for feat in features_list:
                 node_id = feat.get('node_id') or feat.get('node_address')
                 prev_reps.append(self.ewma_reputations.get(node_id, 0.95))
                 graph_trusts.append(self.graph_trust_scores.get(node_id, 0.95))
+                graph_anomalies.append(self.graph_anomaly_scores.get(node_id, 0.5))
                 
-            prev_reps = np.array(prev_reps)
-            graph_trusts = np.array(graph_trusts)
+            prev_reps      = np.array(prev_reps)
+            graph_trusts   = np.array(graph_trusts)
+            graph_anomalies = np.array(graph_anomalies)
+            
+            # Keep the raw fusion inputs per node so the epoch log can show
+            # rf_prob_honest / iso_norm / graph_anomaly next to the final score.
+            self.last_batch_scores = {}
+            for i, feat in enumerate(features_list):
+                _nid = feat.get('node_id') or feat.get('node_address')
+                if _nid:
+                    self.last_batch_scores[_nid] = {
+                        'rf_prob_honest': float(rf_probs[i]),
+                        'iso_norm': float(iso_norms[i]),
+                        'graph_anomaly': float(graph_anomalies[i]),
+                    }
             
             # 3. Fusion (Vectorized)
             if self.meta_model is not None:
-                meta_input = np.column_stack((rf_probs, iso_norms, 1.0 - graph_trusts))
+                # Use graph_anomaly_scores directly as the 3rd feature —
+                # the meta-learner was trained on [rf_prob_honest, iso_norm, graph_anomaly]
+                # where graph_anomaly is a direct [0,1] anomaly score (higher = more suspicious).
+                meta_input = np.column_stack((rf_probs, iso_norms, graph_anomalies))
                 meta_probs = self.meta_model.predict_proba(meta_input)
-                reputations = meta_probs[:, 1] if meta_probs.shape[1] > 1 else meta_probs[:, 0]
+                # classes[0]=honest, classes[1]=malicious
+                # Use column 0 = P(honest) as reputation score
+                reputations = meta_probs[:, 0] if meta_probs.shape[1] > 1 else meta_probs[:, 0]
             else:
                 iso_reps = 1.0 - iso_norms
-                # FinalTrust = w1 * ReputationScore + w2 * GraphTrustScore + w3 * RandomForestTrust + w4 * IsolationForestTrust
-                reputations = (self.w1 * prev_reps) + (self.w2 * graph_trusts) + (self.w3 * rf_probs) + (self.w4 * iso_reps)
+                # Weighted fusion fallback (no meta-learner):
+                # Use (1 - graph_anomaly) as the graph-trust signal so that
+                # anomalous nodes are penalised consistently with graph_trust_scores.
+                graph_trust_signal = 1.0 - graph_anomalies
+                reputations = (self.w1 * prev_reps) + (self.w2 * graph_trust_signal) + (self.w3 * rf_probs) + (self.w4 * iso_reps)
             
             return np.clip(reputations, 0.0, 1.0).tolist()
             
@@ -604,7 +707,11 @@ class EnhancedMLConsensusEngine:
             beh_input = np.array(beh_features).reshape(1, -1)
             
             # ISO scaler must come from trained artifact; do not fit on dummy data.
-            if self.iso_scaler is not None:
+            # If use_rf_scaler flag is set, extract ISO columns from already-scaled RF input.
+            if self.iso_use_rf_scaler and hasattr(self.rf_scaler, 'mean_'):
+                # rf_scaled is (1, 8); ISO cols are indices 0,1,2,5,6,7
+                beh_scaled = rf_scaled[:, [0, 1, 2, 5, 6, 7]]
+            elif self.iso_scaler is not None:
                 if not hasattr(self.iso_scaler, 'mean_'):
                     logger.error("❌ ISO scaler not fitted - skipping behavioral scaling")
                     beh_scaled = beh_input
@@ -623,22 +730,31 @@ class EnhancedMLConsensusEngine:
             if node_id:
                 self.anomaly_probabilities[node_id] = iso_norm
             
-            # Get previous reputation and graph trust score
-            prev_rep = self.ewma_reputations.get(node_id, 0.95)
-            graph_trust = self.graph_trust_scores.get(node_id, 0.95)
+            # Get previous reputation and graph anomaly score.
+            # graph_anomaly_scores holds the direct peer-deviation anomaly [0,1]
+            # computed by compute_graph_anomaly_scores() before each batch inference.
+            # Neutral fallback 0.5 for nodes not yet in the interaction graph.
+            prev_rep     = self.ewma_reputations.get(node_id, 0.95)
+            graph_trust  = self.graph_trust_scores.get(node_id, 0.95)
+            graph_anomaly = self.graph_anomaly_scores.get(node_id, 0.5)
             
             # Fusion approach: Use meta-learner if available, otherwise weighted fusion
             if self.meta_model is not None:
-                # Use Gradient Boosting meta-learner (spec-compliant)
-                meta_features = np.array([[rf_prob, iso_norm, float(1.0 - graph_trust)]])  # 3rd feature for graph anomaly
+                # Use graph_anomaly directly as the 3rd feature —
+                # consistent with how the meta-learner was trained:
+                #   [rf_prob_honest, iso_anomaly_norm, graph_anomaly]
+                meta_features = np.array([[rf_prob, iso_norm, graph_anomaly]])
                 meta_proba = self.meta_model.predict_proba(meta_features)[0]
-                # CRITICAL FIX: RF model predicts Class 1 = HONEST, so use probability directly as reputation
-                reputation = meta_proba[1] if len(meta_proba) > 1 else meta_proba[0]  # Probability of honest
-                logger.debug(f"Meta-learner reputation: {reputation}")
+                # classes[0]=honest, classes[1]=malicious
+                # Column 0 = P(honest) — use directly as reputation (higher = more trusted)
+                reputation = meta_proba[0]
+                logger.debug(f"Meta-learner reputation: {reputation}  (graph_anomaly={graph_anomaly:.3f})")
             else:
                 # Weighted Fusion Formula
                 # FinalTrust = w1 * ReputationScore + w2 * GraphTrustScore + w3 * RandomForestTrust + w4 * IsolationForestTrust
-                reputation = (self.w1 * prev_rep) + (self.w2 * graph_trust) + (self.w3 * rf_prob) + (self.w4 * (1.0 - iso_norm))
+                # Convert graph_anomaly back to a trust signal for weighted fusion
+                graph_trust_signal = 1.0 - graph_anomaly
+                reputation = (self.w1 * prev_rep) + (self.w2 * graph_trust_signal) + (self.w3 * rf_prob) + (self.w4 * (1.0 - iso_norm))
                 logger.debug(f"Weighted Fusion reputation: {reputation}")
             
             reputation = float(np.clip(reputation, 0.0, 1.0))
@@ -651,18 +767,10 @@ class EnhancedMLConsensusEngine:
             return 0.5
     
     def apply_ewma_smoothing(self, node_id: str, current_reputation: float) -> float:
-        """Apply EWMA smoothing to reputation with CORRECT formula"""
-        if node_id not in self.ewma_reputations:
-            # Initialize with current reputation
-            self.ewma_reputations[node_id] = current_reputation
-            return current_reputation
-        
-        # CRITICAL FIX: Correct EWMA formula - weight NEW data more (alpha=0.3)
-        # Wrong: ewma = alpha * old + (1-alpha) * new  # This weights history 70%
-        # Correct: ewma = alpha * new + (1-alpha) * old  # This weights new data 30%
-        ewma_rep = self.alpha * current_reputation + (1.0 - self.alpha) * self.ewma_reputations[node_id]
+        """Apply EWMA smoothing to reputation starting from neutral prior (1.0)"""
+        prior = self.ewma_reputations.get(node_id, 1.0)
+        ewma_rep = self.alpha * current_reputation + (1.0 - self.alpha) * prior
         self.ewma_reputations[node_id] = ewma_rep
-        
         return ewma_rep
     
     async def calculate_enhanced_reputation_async(self, features: Dict) -> float:
@@ -698,16 +806,19 @@ class EnhancedMLConsensusEngine:
         Extract features from a single monitoring report.
         Computes both RIPE Atlas features and the 11 correct features for ML model.
         """
-        # Default features if report is incomplete (in seconds)
+        # Default features if report is incomplete (in MILLISECONDS)
+        # The trained artifacts (models/rf_backbone.joblib scaler mean
+        # avg_latency=45.15, latency_var=159.8) and the documentation both
+        # define the feature domain as milliseconds - never convert to seconds.
         features = {
-            # 8 RIPE Atlas features (in seconds)
-            'avg_latency': 0.150,
-            'latency_var': 0.0001,
-            'std_latency': 0.010,
+            # 8 RIPE Atlas features (in milliseconds)
+            'avg_latency': 150.0,
+            'latency_var': 100.0,
+            'std_latency': 10.0,
             'skewness': 0.0,
             'kurtosis': 0.0,
-            'p95_latency': 0.180,
-            'max_latency': 0.200,
+            'p95_latency': 180.0,
+            'max_latency': 200.0,
             'failure_rate': 0.0,
             
             # 11 Correct features
@@ -727,11 +838,24 @@ class EnhancedMLConsensusEngine:
         # Extract node_id to track history
         node_id = report.get('node_id') or report.get('node_address', 'unknown')
         
-        # Get current latency and failure status
+        # Get current latency and failure status.
+        # A serialized MonitoringReport carries is_reachable/status_code/response_ms.
+        # 'status'/'http_status' are monitor-dict keys and do NOT exist on reports,
+        # so checking them made every report look like a failure (failure_rate=1.0).
         raw_latency = report.get('response_ms', report.get('response_time_ms', -1))
         current_latency = float(raw_latency) if raw_latency is not None else -1.0
-        is_failure = (report.get('status') == 'error' or 
-                      report.get('http_status', 0) == 0 or
+        status_code = report.get('status_code')
+        if status_code is None:
+            status_code = report.get('http_status')
+        try:
+            status_code = int(status_code) if status_code is not None else 0
+        except (TypeError, ValueError):
+            status_code = 0
+        is_reachable = report.get('is_reachable')
+        if is_reachable is None:
+            is_reachable = report.get('status') != 'error'
+        is_failure = (not is_reachable or
+                      status_code == 0 or
                       current_latency < 0)
         
         # Update history buffers
@@ -776,10 +900,10 @@ class EnhancedMLConsensusEngine:
             latency_array = np.array(latencies)
             avg_lat = float(np.mean(latency_array))
             
-            # CONVERT TO SECONDS for RIPE Atlas ML model inputs
-            features['avg_latency'] = avg_lat / 1000.0
-            features['latency_var'] = float(np.var(latency_array)) / 1000000.0
-            features['std_latency'] = float(np.std(latency_array)) / 1000.0
+            # Keep MILLISECONDS - matches the trained scaler/artifacts
+            features['avg_latency'] = avg_lat
+            features['latency_var'] = float(np.var(latency_array))
+            features['std_latency'] = float(np.std(latency_array))
             
             if len(latencies) >= 3:
                 mean = np.mean(latency_array)
@@ -793,8 +917,8 @@ class EnhancedMLConsensusEngine:
                 if std > 0:
                     features['kurtosis'] = float(np.mean(((latency_array - mean) / std) ** 4) - 3)
             
-            features['p95_latency'] = float(np.percentile(latency_array, 95)) / 1000.0
-            features['max_latency'] = float(np.max(latency_array)) / 1000.0
+            features['p95_latency'] = float(np.percentile(latency_array, 95))
+            features['max_latency'] = float(np.max(latency_array))
             
             features['rt_consistency'] = float(max(0.0, 1.0 - (np.std(latency_array) / (avg_lat + 1e-9))))
             features['sudden_change_score'] = float(min(1.0, abs(current_latency - avg_lat) / (avg_lat + 1e-9)))
@@ -816,8 +940,8 @@ class EnhancedMLConsensusEngine:
             features['false_positive_rate'] = float(false_reports * fail_rate) if len(failures) > 0 else 0.0
             features['false_negative_rate'] = float(false_reports * (1.0 - fail_rate)) if len(failures) > 0 else 0.0
             
-        # avg_rt_error expects comparison in milliseconds, so convert avg_latency back
-        features['avg_rt_error'] = float(min(1.0, abs((features['avg_latency'] * 1000.0) - 150.0) / 1000.0))
+        # avg_rt_error expects comparison in milliseconds, and avg_latency is ms
+        features['avg_rt_error'] = float(min(1.0, abs(features['avg_latency'] - 150.0) / 1000.0))
         
         if len(timestamps) > 1:
             diffs = np.diff(timestamps)
@@ -901,11 +1025,42 @@ class EnhancedMLConsensusEngine:
         This is called by epoch_manager to evaluate all reports for an epoch
         """
         logger.info(f"🚀 STARTING SHARDED CONSENSUS for epoch {epoch_id}")
-        
-        # Trigger interaction graph update and calculate graph trust scores
+
+        # Trigger interaction graph update and calculate graph trust scores.
+        # Each stage is timed separately so the node log shows the per-call
+        # cost of the graph anomaly component on real reports.
+        _t_graph_update_start = time.time()
         self._update_interaction_graph(reports)
+        _t_graph_update_ms = (time.time() - _t_graph_update_start) * 1000.0
+        _t_graph_trust_start = time.time()
         self.graph_trust_scores = self._calculate_graph_trust_scores()
+        _t_graph_trust_ms = (time.time() - _t_graph_trust_start) * 1000.0
+        logger.info(
+            "GRAPH_TIMING node=%s epoch=%s n_reports=%d graph_update_ms=%.3f graph_trust_ms=%.3f",
+            self.node_id, epoch_id, len(reports),
+            _t_graph_update_ms, _t_graph_trust_ms,
+        )
         logger.info(f"Updated interaction graph and calculated Graph Trust Scores: {self.graph_trust_scores}")
+
+        # Compute per-epoch peer-deviation anomaly scores for every reporting node.
+        # This must run BEFORE calculate_batch_reputation so the scores are ready.
+        _all_senders = list({
+            r.get("node_address") or r.get("sender_id") or r.get("node_id") or r.get("received_from")
+            for r in reports
+            if r.get("node_address") or r.get("sender_id") or r.get("node_id") or r.get("received_from")
+        })
+        _t_graph_anom_start = time.time()
+        self.compute_graph_anomaly_scores(_all_senders, reports)
+        _t_graph_anom_ms = (time.time() - _t_graph_anom_start) * 1000.0
+        logger.info(
+            "GRAPH_TIMING node=%s epoch=%s n_senders=%d graph_anomaly_ms=%.3f",
+            self.node_id, epoch_id, len(_all_senders), _t_graph_anom_ms,
+        )
+        logger.info(
+            "Peer-deviation anomaly scores computed for %d nodes: %s",
+            len(self.graph_anomaly_scores),
+            {k: round(v, 3) for k, v in self.graph_anomaly_scores.items()},
+        )
 
         results = {
             'epoch_id': epoch_id,
@@ -965,7 +1120,13 @@ class EnhancedMLConsensusEngine:
             features_to_predict.append(features)
         
         # High Performance Pass 2: Batch Predict reputations (Vectorized)
+        _t_batch_start = time.time()
         batch_reputations = self.calculate_batch_reputation(features_to_predict)
+        _t_batch_ms = (time.time() - _t_batch_start) * 1000.0
+        logger.info(
+            "GRAPH_TIMING node=%s epoch=%s n_nodes=%d batch_reputation_ms=%.3f",
+            self.node_id, epoch_id, len(all_node_ids), _t_batch_ms,
+        )
         
         # High Performance Pass 3: Apply smoothing and policies
         for i, sender_id in enumerate(all_node_ids):
@@ -981,6 +1142,20 @@ class EnhancedMLConsensusEngine:
             # Apply mitigation with node_id parameter to enable graph-trust based demotion
             mitigation = self.apply_mitigation_policy(smoothed_rep, sender_id)
             self.mitigation_actions[sender_id] = mitigation
+            
+            # Per-node fusion inputs + final score (evidence trail for the
+            # rf_prob_honest / iso_norm -> reputation -> tier pipeline)
+            _sc = self.last_batch_scores.get(sender_id, {})
+            logger.info(
+                "ML_SCORES epoch=%s node=%s rf_prob_honest=%.4f iso_norm=%.4f "
+                "graph_anomaly=%.4f raw_rep=%.4f ewma_rep=%.4f tier=%s action=%s",
+                epoch_id, sender_id,
+                _sc.get('rf_prob_honest', float('nan')),
+                _sc.get('iso_norm', float('nan')),
+                _sc.get('graph_anomaly', float('nan')),
+                reputation, smoothed_rep,
+                mitigation.shard, mitigation.action,
+            )
             
             # Store in results
             results['reputations'][sender_id] = smoothed_rep
@@ -1179,6 +1354,80 @@ class EnhancedMLConsensusEngine:
             
         return scores
 
+    def compute_graph_anomaly_scores(
+        self, node_ids: List[str], reports: List[Dict]
+    ) -> Dict[str, float]:
+        """
+        Compute per-epoch peer-deviation anomaly scores using the networkx interaction
+        graph that was already built by _update_interaction_graph().
+
+        Algorithm (matches ensemble_detector._calculate_graph_anomaly_scores):
+          1. For each node obtain PageRank and weighted total-degree from self.graph.
+          2. Compute absolute z-scores for both metrics across the node population.
+          3. Average the two z-scores, then min-max normalise to [0, 1].
+          4. Nodes absent from the graph receive a neutral score of 0.5.
+
+        Higher score  = more anomalous / more likely malicious.
+        Lower  score  = behaviour consistent with the peer group.
+
+        The result is stored in self.graph_anomaly_scores and returned.
+        """
+        # Default for nodes not in the interaction graph yet
+        DEFAULT_SCORE = 0.5
+
+        if not self.graph or len(self.graph.nodes) == 0:
+            self.graph_anomaly_scores = {nid: DEFAULT_SCORE for nid in node_ids}
+            return self.graph_anomaly_scores
+
+        graph_nodes = list(self.graph.nodes)
+
+        # ── 1. Graph metrics ─────────────────────────────────────────────────
+        try:
+            pagerank = nx.pagerank(self.graph, weight="weight")
+        except Exception as e:
+            logger.warning(f"PageRank failed in compute_graph_anomaly_scores: {e}")
+            pagerank = {n: 1.0 / max(len(graph_nodes), 1) for n in graph_nodes}
+
+        in_deg  = dict(self.graph.in_degree(weight="weight"))
+        out_deg = dict(self.graph.out_degree(weight="weight"))
+
+        pr_vals  = np.array([pagerank.get(n, 0.0)                       for n in graph_nodes])
+        deg_vals = np.array([in_deg.get(n, 0.0) + out_deg.get(n, 0.0)  for n in graph_nodes])
+
+        # ── 2. Two-sided absolute z-scores (same as ensemble_detector) ───────
+        pr_z  = np.abs((pr_vals  - pr_vals.mean())  / (pr_vals.std()  + 1e-9))
+        deg_z = np.abs((deg_vals - deg_vals.mean()) / (deg_vals.std() + 1e-9))
+
+        # ── 3. Average and min-max normalise to [0, 1] ───────────────────────
+        raw_score = (pr_z + deg_z) / 2.0
+        s_min, s_max = raw_score.min(), raw_score.max()
+        if s_max - s_min > 1e-9:
+            norm_score = (raw_score - s_min) / (s_max - s_min + 1e-9)
+        else:
+            # All nodes behave identically — no anomaly signal
+            norm_score = np.full_like(raw_score, 0.0)
+
+        graph_score_map = {n: float(norm_score[i]) for i, n in enumerate(graph_nodes)}
+
+        logger.info(
+            "Graph anomaly scores computed for %d graph nodes. "
+            "Range [%.4f, %.4f]",
+            len(graph_nodes), float(norm_score.min()), float(norm_score.max()),
+        )
+        for n, s in graph_score_map.items():
+            logger.debug("  graph_anomaly  node=%s  score=%.4f", n, s)
+
+        # ── 4. Map back to the requested node_ids with fallback ───────────────
+        self.graph_anomaly_scores = {
+            nid: graph_score_map.get(nid, DEFAULT_SCORE) for nid in node_ids
+        }
+        # Also include any extra graph-node scores for the single-node path
+        for n, s in graph_score_map.items():
+            if n not in self.graph_anomaly_scores:
+                self.graph_anomaly_scores[n] = s
+
+        return self.graph_anomaly_scores
+
 class MLConsensusEngine(EnhancedMLConsensusEngine):
     """Compatibility wrapper for legacy imports."""
 
@@ -1248,9 +1497,19 @@ class MLConsensusEngine(EnhancedMLConsensusEngine):
             website = result.get('url', 'unknown')
 
             # 1. Extract measurements
+            # Monitor results carry http_status/status; serialized reports carry
+            # status_code/is_reachable. Accept both so failure detection is real.
             response_time_ms = float(result.get('response_ms', result.get('response_time_ms', -1)))
-            status_code = int(result.get('status_code', 0))
-            is_reachable = result.get('is_reachable', True)
+            _raw_status = result.get('status_code')
+            if _raw_status is None:
+                _raw_status = result.get('http_status')
+            try:
+                status_code = int(_raw_status) if _raw_status is not None else 0
+            except (TypeError, ValueError):
+                status_code = 0
+            is_reachable = result.get('is_reachable')
+            if is_reachable is None:
+                is_reachable = result.get('status') != 'error'
 
             # If response_ms is invalid/negative, treat it as failure / very high latency
             if response_time_ms < 0:
@@ -1289,7 +1548,7 @@ class MLConsensusEngine(EnhancedMLConsensusEngine):
                     'ml_score': 1.0
                 }
 
-            # 4. Feature Extraction (Convert to seconds)
+            # 4. Feature Extraction (MILLISECONDS - matches trained artifacts)
             import scipy.stats
             
             latencies_list = list(self.monitoring_history["latencies"])
@@ -1297,9 +1556,9 @@ class MLConsensusEngine(EnhancedMLConsensusEngine):
             
             rtts = np.array(latencies_list)
             
-            avg_latency = float(np.mean(rtts)) / 1000.0
-            latency_var = float(np.var(rtts)) / 1000000.0
-            std_latency = float(np.std(rtts)) / 1000.0
+            avg_latency = float(np.mean(rtts))
+            latency_var = float(np.var(rtts))
+            std_latency = float(np.std(rtts))
             
             # Handle skewness and kurtosis exceptions when std is 0
             if np.std(rtts) == 0:
@@ -1309,8 +1568,8 @@ class MLConsensusEngine(EnhancedMLConsensusEngine):
                 skewness = float(scipy.stats.skew(rtts))
                 kurtosis = float(scipy.stats.kurtosis(rtts))
                 
-            p95_latency = float(np.percentile(rtts, 95)) / 1000.0
-            max_latency = float(np.max(rtts)) / 1000.0
+            p95_latency = float(np.percentile(rtts, 95))
+            max_latency = float(np.max(rtts))
             failure_rate = float(1.0 - np.mean(successes_list))
 
             # Feature dictionary with exact training names and order

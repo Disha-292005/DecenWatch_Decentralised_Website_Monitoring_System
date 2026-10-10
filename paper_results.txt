@@ -1,0 +1,166 @@
+=================================================================
+  PAPER RESULTS — Decentralized Website Monitoring System
+  Generated with: seed=42, N=8000, 80/20 split, 5-fold CV
+=================================================================
+
+━━━ SECTION A: DATASET ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+  Total samples:     8000
+  Honest nodes:      6000 (75.0%)
+  Malicious nodes:   2000 (25.0%)
+  Features:          13 behavioral features
+  Train/Test split:  80/20 stratified (seed=42)
+  Train size:        6400
+  Test size:         1600
+  Dataset type:      Synthetic simulation (see generate_dataset())
+
+━━━ SECTION B: ML MODEL PERFORMANCE ━━━━━━━━━━━━━━━━━━━━━━━━
+
+  Model                                  Acc%   Prec%    Rec%     F1%    AUC%
+  -------------------------------------------------------------
+  Random Forest (supervised)            99.88   100.0    99.5   99.75   100.0
+  Isolation Forest (unsupervised)       81.25   57.14   100.0   72.73   100.0
+  Graph Anomaly (peer z-score)          88.94   100.0   55.75   71.59   93.79
+  Ensemble + GB Meta-learner            99.88   100.0    99.5   99.75   99.88
+
+  Ensemble Confusion Matrix:
+    TN=1200  FP=0
+    FN=2  TP=398
+
+  Ensemble Classification Report:
+                  precision    recall  f1-score   support
+    
+          Honest       1.00      1.00      1.00      1200
+       Malicious       1.00      0.99      1.00       400
+    
+        accuracy                           1.00      1600
+       macro avg       1.00      1.00      1.00      1600
+    weighted avg       1.00      1.00      1.00      1600
+    
+
+━━━ SECTION C: ML INFERENCE TIMING (REAL MEASUREMENTS) ━━━━━
+  RF inference avg:        31.89 ms
+  ISO inference avg:       15.42 ms
+  Total ML round avg:      1515.14 ms
+  Total ML round range:    133.16 – 3745.47 ms
+  Note: Measured on real node experiments (June 2026)
+
+━━━ SECTION D: SYSTEM THROUGHPUT & LATENCY — MEASURED ━━━━━━━━━━━━━━
+
+  ┌─ D1: End-to-End TPS  [MEASURED — ML_MINOR/measure_real_tps.py] ──────┐
+  │  Avg e2e TPS across all runs : 24.7752 reports/sec
+  │  Peak e2e TPS                : 69.0736 reports/sec
+  │    ├─ cluster config          : 20 nodes, 35 websites/node, 3 rounds
+  │    ├─ reports completed       : 2100
+  │    ├─ wall-clock elapsed      : 30.402 s
+  │    └─ consensus rounds        : 60
+  │  Pipeline: Ed25519 sign → in-process peer delivery → ML consensus
+  │  Note: Measured by ML_MINOR/measure_real_tps.py on an in-process 20-node cluster. Pipeline: Ed25519 signing → in-process peer delivery (add_report) → ML consensus (RF + ISO + Graph meta-learner). HTTP serialisation and Hardhat commit latency are excluded (reported separately in latency/blockchain rows above).
+  └───────────────────────────────────────────────────────────────────────┘
+
+  ┌─ D2: Report Ingestion Rate  [MEASURED — run_scaling_experiments.py] ──┐
+  │  Avg monitoring reports/sec  : 1.316
+  │  Peak reports/sec            : 2.2392
+  │  Note: Measured in simulated 10–50 node experiments on local hardware. Throughput = monitoring reports processed per second by the node cluster.
+  └───────────────────────────────────────────────────────────────────────┘
+
+  ┌─ D3: Latency & Blockchain  [MEASURED — run_scaling_experiments.py] ───┐
+  │  Consensus latency avg       : 9550.4 ms
+  │  Consensus latency min       : 1382.5 ms
+  │  End-to-end epoch avg        : 109.2 sec
+  │  End-to-end epoch min        : 32.7 sec
+  │  Note: Measured across 10 experiment configurations (10–50 nodes, 3–16 shards).
+  │
+  │  Blockchain tx commit avg    : 1387.1 ms
+  │  Blockchain tx commit range  : 454.2 – 6609.0 ms
+  │  Avg gas per transaction     : 1015655.0
+  └───────────────────────────────────────────────────────────────────────┘
+
+━━━ SECTION E: SHARDING COMPARISON — ANALYTICAL / FORMULA-BASED ━━━━━━━
+
+  ╔══════════════════════════════════════════════════════════════════════╗
+  ║  ⚠  ALL TPS NUMBERS IN THIS SECTION ARE FORMULA-DERIVED.           ║
+  ║     They are NOT hardware measurements.                             ║
+  ║     Formula: TPS = base_capacity × parallel_shards                ║
+  ║                        / validators_per_shard                     ║
+  ║     base_capacity = 500,000  (theoretical throughput model)        ║
+  ║     For measured e2e TPS see Section D1 above.                    ║
+  ╚══════════════════════════════════════════════════════════════════════╝
+
+  TPS values are computed using the analytical formula: TPS = base_capacity × parallel_shards / validators_per_shard (base_capacity = 500,000). These are throughput-model estimates, not live hardware measurements.
+
+  Scenario                 Primary Honest%   Other Honest%  TPS [ANALYTICAL]
+  -------------------------------------------------------------------------
+  A_Standard_BFT                      75.0            75.0              62.5  [formula]
+  B_Basic_Sharding                    76.2            74.9            6250.0  [formula]
+  C_PoR_Sharding                      99.9             0.2            8319.5  [formula]
+
+  TPS improvement C vs A [ANALYTICAL] : 13211.1%
+  Primary shard integrity gain        : +24.9 percentage points  [model]
+  ALLOW-tier nodes in primary shard   : 6001
+  Quarantine/SLASH nodes excluded     : 1999
+
+━━━ SECTION G: HARDER ADVERSARIAL DATASET — BEFORE / AFTER ━━━━━
+
+  ╔══════════════════════════════════════════════════════════════════╗
+  ║  What this section shows                                        ║
+  ║  The standard dataset (Section B) has well-separated Beta       ║
+  ║  distributions and yields 99.88% accuracy — a likely artefact  ║
+  ║  of synthetic separability, not real-world detection ability.   ║
+  ║  The harder dataset below adds:                                 ║
+  ║    • Global Gaussian noise σ=0.04 on all features               ║
+  ║    • Class-boundary overlap (15% of malicious samples)          ║
+  ║    • OOD-A: jitter-mimicry  — honest mean + high jitter (15%)   ║
+  ║    • OOD-B: latency-camouflage — rt-features masked   ( 5%)     ║
+  ║    • OOD-C: gradual-drift   — features at boundary    (rem)     ║
+  ║  None of the OOD patterns appear in the training data.          ║
+  ╚══════════════════════════════════════════════════════════════════╝
+
+  Hard dataset  : 4500 samples  (3000 honest / 1500 malicious = 33.3% malicious)
+  Noise σ       : 0.04   Seed: 99
+
+  Model                               Easy Acc  Easy F1  Easy AUC  Hard Acc  Hard F1  Hard AUC   Δ Acc
+  ----------------------------------------------------------------------------------------------------
+  Random Forest (supervised)             99.88    99.75     100.0     93.36    88.93     99.52  -6.52
+  Isolation Forest (unsupervised)        81.25    72.73     100.0     77.96    75.13     99.46  -3.29
+  Graph Anomaly (peer z-score)           88.94    71.59     93.79     76.64    46.07     91.92  -12.3
+  Ensemble + GB Meta-learner             99.88    99.75     99.88     93.36    88.93     91.77  -6.52
+
+  Hard-dataset Ensemble Confusion Matrix:
+    TN=3000  FP=0
+    FN=299  TP=1201
+
+  Hard-dataset Ensemble Classification Report:
+                  precision    recall  f1-score   support
+    
+          Honest       0.91      1.00      0.95      3000
+       Malicious       1.00      0.80      0.89      1500
+    
+        accuracy                           0.93      4500
+       macro avg       0.95      0.90      0.92      4500
+    weighted avg       0.94      0.93      0.93      4500
+    
+
+  Key observations:
+    • Ensemble accuracy drop  : -6.52 pp  (Easy→Hard)
+    • RF accuracy drop        : -6.52 pp  (Easy→Hard)
+    • OOD patterns tested      : jitter-mimicry, latency-camouflage, gradual-drift
+    • None of the OOD subtypes appear in the training distribution.
+    • This comparison documents known model limitations for future improvement.
+
+━━━ SECTION F: WHAT IS REAL vs MODELLED ━━━━━━━━━━━━━━━━━━━━
+  MEASURED (from actual running code):
+    ✓ ML model training and evaluation (Section B)
+    ✓ Adversarial harder-dataset evaluation (Section G)
+    ✓ ML inference timing (Section C)
+    ✓ End-to-end TPS — in-process 20-node cluster (Section D1)
+    ✓ Report ingestion rate and latency from scaling experiments (Section D2/D3)
+    ✓ Blockchain smart contract deployment (Hardhat local network)
+    ✓ ProofOfReputation.sol compiled and deployed
+
+  ANALYTICAL / FORMULA-BASED (not hardware-measured):
+    ~ TPS values in Section E (formula: base_capacity × shards / validators)
+    ~ Dataset is synthetic, not from real-world website probes
+    ~ RepChain/ICN-Rep numbers taken from their respective papers
+      (not reproduced independently in this project)
+
+=================================================================
