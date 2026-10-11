@@ -41,6 +41,7 @@ Architecture
   └── LeaderElectionManager – highest-trust leader per numbered shard
 """
 
+import os
 import logging
 import math
 import random
@@ -104,6 +105,18 @@ class LeaderElectionManager:
         Each shard member is a dict with node_id, reputation, and anomaly_probability.
         Selects the member with the highest reputation score. Deterministic tie-breaking uses node_id lexicographically.
         """
+        # Ablation hook: NoRepLeader (A3 / A8)
+        if os.getenv("ABLATION_NO_REP_LEADER", "0") == "1" or os.getenv("ABLATION_CONFIG", "") in ("A3", "A8"):
+            seed_val = int(os.getenv("ABLATION_SEED", str(epoch_id)))
+            leaders: Dict[int, Optional[str]] = {}
+            for sid, members in shards.items():
+                if not members:
+                    leaders[sid] = None
+                else:
+                    rng = random.Random(seed_val + sid * 1000)
+                    leaders[sid] = rng.choice(members)["node_id"]
+            return leaders
+
         leaders: Dict[int, Optional[str]] = {}
         for sid, members in shards.items():
             if not members:
@@ -133,6 +146,8 @@ class ReshufflingEngine:
 
     def _compute_shard_count(self, n_nodes: int) -> int:
         """Compute K such that each shard has roughly TARGET_SHARD_SIZE nodes."""
+        if os.getenv("ABLATION_NO_SHARDING", "0") == "1" or os.getenv("ABLATION_CONFIG", "") in ("A1", "A8"):
+            return 1
         return max(1, n_nodes // TARGET_SHARD_SIZE)
 
     def reshuffle(
@@ -151,9 +166,19 @@ class ReshufflingEngine:
             return {}, {}, 0
 
         k = self._compute_shard_count(n_nodes)
+        if os.getenv("ABLATION_NO_SHARDING", "0") == "1" or os.getenv("ABLATION_CONFIG", "") in ("A1", "A8"):
+            k = 1
 
         # Step 1 – Sort nodes descending by reputation, deterministic tie-break using node_id
-        sorted_nodes = sorted(reputations.items(), key=lambda x: (-x[1], x[0]))
+        # Ablation hook: NoRepAssign (A2 / A8) - seeded random permutation instead of reputation ranking
+        if os.getenv("ABLATION_NO_REP_ASSIGN", "0") == "1" or os.getenv("ABLATION_CONFIG", "") in ("A2", "A8"):
+            seed_val = int(os.getenv("ABLATION_SEED", str(epoch_id)))
+            rng = random.Random(seed_val)
+            node_items = list(reputations.items())
+            rng.shuffle(node_items)
+            sorted_nodes = node_items
+        else:
+            sorted_nodes = sorted(reputations.items(), key=lambda x: (-x[1], x[0]))
 
         # Step 2 – Round-robin assignment across K shards
         shards: Dict[int, List[Dict]] = {i: [] for i in range(k)}

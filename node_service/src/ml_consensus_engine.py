@@ -529,6 +529,10 @@ class EnhancedMLConsensusEngine:
     
     def apply_mitigation_policy(self, reputation_score: float, node_id: Optional[str] = None) -> MitigationDecision:
         """Apply 4-tier mitigation policy from ML_MINOR based on smoothed ML reputation"""
+        # Ablation hook: NoMitigation (A5 / A8)
+        if os.getenv("ABLATION_NO_MITIGATION", "0") == "1" or os.getenv("ABLATION_CONFIG", "") in ("A5", "A8"):
+            return MitigationDecision(status="HEALTHY", action="ALLOW", shard="PRIMARY")
+
         effective_score = reputation_score
         if effective_score > self.HEALTHY_T:
             return MitigationDecision(status="HEALTHY", action="ALLOW", shard="PRIMARY")
@@ -548,6 +552,14 @@ class EnhancedMLConsensusEngine:
         self.last_batch_scores = {}
         if not features_list:
             return []
+        
+        # Ablation hook: NoML (A4 / A8) - fixed neutral P(honest)=1.0
+        if os.getenv("ABLATION_NO_ML", "0") == "1" or os.getenv("ABLATION_CONFIG", "") in ("A4", "A8"):
+            for feat in features_list:
+                _nid = feat.get('node_id') or feat.get('node_address')
+                if _nid:
+                    self.anomaly_probabilities[_nid] = 0.0
+            return [1.0] * len(features_list)
         
         try:
             # 1. Prepare RF Feature Matrix
@@ -650,6 +662,12 @@ class EnhancedMLConsensusEngine:
     
     def calculate_enhanced_reputation(self, features: Dict, node_id: Optional[str] = None) -> float:
         """Calculate enhanced reputation using ML models"""
+        # Ablation hook: NoML (A4 / A8) - fixed neutral P(honest)=1.0
+        if os.getenv("ABLATION_NO_ML", "0") == "1" or os.getenv("ABLATION_CONFIG", "") in ("A4", "A8"):
+            if node_id:
+                self.anomaly_probabilities[node_id] = 0.0
+            return 1.0
+
         try:
             # Debug: Log the features being passed
             logger.debug(f"Features passed to ML model: {features}")
@@ -768,6 +786,11 @@ class EnhancedMLConsensusEngine:
     
     def apply_ewma_smoothing(self, node_id: str, current_reputation: float) -> float:
         """Apply EWMA smoothing to reputation starting from neutral prior (1.0)"""
+        # Ablation hook: NoEWMA (A6 / A8) - alpha = 1.0 (no smoothing)
+        if os.getenv("ABLATION_NO_EWMA", "0") == "1" or os.getenv("ABLATION_CONFIG", "") in ("A6", "A8"):
+            self.ewma_reputations[node_id] = current_reputation
+            return current_reputation
+
         prior = self.ewma_reputations.get(node_id, 1.0)
         ewma_rep = self.alpha * current_reputation + (1.0 - self.alpha) * prior
         self.ewma_reputations[node_id] = ewma_rep
