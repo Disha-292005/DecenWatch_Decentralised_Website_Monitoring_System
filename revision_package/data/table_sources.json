@@ -1069,7 +1069,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "10",
             "col": "latency_reduction",
-            "expected": 0.4394
+            "expected": 43.94
           }
         },
         "20": {
@@ -1113,7 +1113,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "20",
             "col": "latency_reduction",
-            "expected": 0.4357
+            "expected": 43.57
           }
         },
         "30": {
@@ -1157,7 +1157,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "30",
             "col": "latency_reduction",
-            "expected": 0.4364
+            "expected": 43.64
           }
         },
         "40": {
@@ -1201,7 +1201,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "40",
             "col": "latency_reduction",
-            "expected": 0.4358
+            "expected": 43.58
           }
         },
         "50": {
@@ -1245,7 +1245,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "50",
             "col": "latency_reduction",
-            "expected": 0.4369
+            "expected": 43.69
           }
         },
         "60": {
@@ -1289,7 +1289,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "60",
             "col": "latency_reduction",
-            "expected": 0.4341
+            "expected": 43.41
           }
         },
         "70": {
@@ -1333,7 +1333,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "70",
             "col": "latency_reduction",
-            "expected": 0.4371
+            "expected": 43.71
           }
         },
         "80": {
@@ -1377,7 +1377,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "80",
             "col": "latency_reduction",
-            "expected": 0.4368
+            "expected": 43.68
           }
         },
         "90": {
@@ -1421,7 +1421,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "90",
             "col": "latency_reduction",
-            "expected": 0.4348
+            "expected": 43.48
           }
         },
         "100": {
@@ -1465,7 +1465,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "100",
             "col": "latency_reduction",
-            "expected": 0.4398
+            "expected": 43.98
           }
         },
         "110": {
@@ -1509,7 +1509,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "110",
             "col": "latency_reduction",
-            "expected": 0.4371
+            "expected": 43.71
           }
         },
         "120": {
@@ -1553,7 +1553,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "120",
             "col": "latency_reduction",
-            "expected": 0.4352
+            "expected": 43.52
           }
         },
         "130": {
@@ -1597,7 +1597,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "130",
             "col": "latency_reduction",
-            "expected": 0.4368
+            "expected": 43.68
           }
         },
         "140": {
@@ -1641,7 +1641,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "140",
             "col": "latency_reduction",
-            "expected": 0.4385
+            "expected": 43.85
           }
         },
         "150": {
@@ -1685,7 +1685,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "150",
             "col": "latency_reduction",
-            "expected": 0.4369
+            "expected": 43.69
           }
         },
         "160": {
@@ -1729,7 +1729,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "160",
             "col": "latency_reduction",
-            "expected": 0.4359
+            "expected": 43.59
           }
         },
         "170": {
@@ -1773,7 +1773,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "170",
             "col": "latency_reduction",
-            "expected": 0.4391
+            "expected": 43.91
           }
         },
         "180": {
@@ -1817,7 +1817,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "180",
             "col": "latency_reduction",
-            "expected": 0.4365
+            "expected": 43.65
           }
         },
         "190": {
@@ -1861,7 +1861,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "190",
             "col": "latency_reduction",
-            "expected": 0.4384
+            "expected": 43.84
           }
         },
         "200": {
@@ -1905,7 +1905,7 @@
             "csv_file": "data/canonical_decomposition.csv",
             "row": "200",
             "col": "latency_reduction",
-            "expected": 0.4362
+            "expected": 43.62
           }
         }
       }

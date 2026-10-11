@@ -144,7 +144,7 @@ def build_mapping():
             "pow_tps": {"csv_file": "data/canonical_decomposition.csv", "row": str(nodes_val), "col": "pow_tps", "expected": int(r["pow_tps"])},
             "proposed_tps_per_shard": {"csv_file": "data/canonical_decomposition.csv", "row": str(nodes_val), "col": "proposed_tps_per_shard", "expected": round(float(r["proposed_tps_per_shard"]), 1)},
             "proposed_to_pow_tps_ratio": {"csv_file": "data/canonical_decomposition.csv", "row": str(nodes_val), "col": "proposed_to_pow_tps_ratio", "expected": round(float(r["proposed_to_pow_tps_ratio"]), 3)},
-            "latency_reduction": {"csv_file": "data/canonical_decomposition.csv", "row": str(nodes_val), "col": "latency_reduction", "expected": round(float(r["latency_reduction"]), 4)}
+            "latency_reduction": {"csv_file": "data/canonical_decomposition.csv", "row": str(nodes_val), "col": "latency_reduction", "expected": round(float(r["latency_reduction"]) * 100.0, 2)}
         }
 
     # Populate detection tables
