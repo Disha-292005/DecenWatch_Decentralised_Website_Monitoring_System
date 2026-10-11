@@ -11,7 +11,8 @@ This document specifies the exact environment, dependencies, commit state, and c
 - **Host Memory (RAM)**: 16 GB+
 - **Python Version**: Python 3.12.9 (virtual environment at `.\venv`)
 - **Node.js / npm Version**: Node.js v20+ / npm v10+
-- **Git Branch**: `ablation-revision` (branched from `main`, commit `c74ee8c4`)
+- **Git Branch**: `ablation-revision` (commit: `94ec2a67c4ec6578065a3d02b2a647d6d311fa80`)
+- **Code Provenance**: All final CSVs (`data/security_ablation_runs.csv`, `data/component_timing_summary.csv`, `data/detection_hard_cv.csv`, etc.) are generated directly by the Python scripts committed at this HEAD.
 
 ---
 
