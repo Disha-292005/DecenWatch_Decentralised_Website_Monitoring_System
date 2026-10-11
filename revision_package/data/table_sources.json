@@ -1915,7 +1915,7 @@
       "source_file": "data/detection_ablation.csv",
       "row_key": "model",
       "rows": {
-        "IF alone": {
+        "Isolation Forest (IF alone)": {
           "accuracy_mean": {
             "csv_file": "data/detection_ablation.csv",
             "row": "IF_only",
@@ -1947,7 +1947,7 @@
             "expected": 0.9989
           }
         },
-        "RF alone": {
+        "Random Forest (RF alone)": {
           "accuracy_mean": {
             "csv_file": "data/detection_ablation.csv",
             "row": "RF_only",
@@ -2207,7 +2207,7 @@
       "source_file": "data/detection_hard_cv.csv",
       "row_key": "model",
       "rows": {
-        "IF alone": {
+        "Isolation Forest (IF alone)": {
           "accuracy_mean": {
             "csv_file": "data/detection_hard_cv.csv",
             "row": "IF_only",
@@ -2239,7 +2239,7 @@
             "expected": 0.981
           }
         },
-        "RF alone": {
+        "Random Forest (RF alone)": {
           "accuracy_mean": {
             "csv_file": "data/detection_hard_cv.csv",
             "row": "RF_only",

@@ -149,8 +149,8 @@ def build_mapping():
 
     # Populate detection tables
     model_labels = {
-        "IF alone": "IF_only",
-        "RF alone": "RF_only",
+        "Isolation Forest (IF alone)": "IF_only",
+        "Random Forest (RF alone)": "RF_only",
         "RF + IF (Simple Average)": "RF_IF_average",
         "Stacked Ensemble (Full)": "Stacked_Full"
     }

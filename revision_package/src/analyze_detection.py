@@ -95,7 +95,9 @@ def analyze_detection():
     
     out_path = os.path.join(DATA_DIR, "detection_paired_differences.csv")
     df_diff.to_csv(out_path, index=False)
-    print(f"\nSaved paired differences to {out_path}")
+    sum_out_path = os.path.join(DATA_DIR, "detection_summary.csv")
+    df_sum.to_csv(sum_out_path, index=False)
+    print(f"\nSaved paired differences to {out_path} and summary to {sum_out_path}")
 
 if __name__ == "__main__":
     analyze_detection()

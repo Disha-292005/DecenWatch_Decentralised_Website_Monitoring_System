@@ -387,5 +387,19 @@ def analyze():
     print("\nComponent timing summary saved to data/component_timing_summary.csv:")
     print(time_df.to_string())
 
+    # -------------------------------------------------------------------------
+    # 4. Series P2 Attack Sweep Summary
+    # -------------------------------------------------------------------------
+    p2 = df[df["series"] == "P2"]
+    if len(p2) > 0:
+        p2_sum = p2.groupby(["config", "attack_pct"]).agg({
+            "attack_success_pct": ["mean", "std"],
+            "malicious_leader_epochs": ["mean", "std"],
+            "malicious_participation_share": ["mean", "std"]
+        }).reset_index()
+        p2_sum.columns = ["config", "attack_pct", "attack_pct_mean", "attack_pct_sd", "mal_leader_mean", "mal_leader_sd", "mal_part_mean", "mal_part_sd"]
+        p2_sum.to_csv(os.path.join(DATA_DIR, "security_p2_summary.csv"), index=False)
+        print("\nSeries P2 attack sweep summary saved to data/security_p2_summary.csv")
+
 if __name__ == "__main__":
     analyze()

@@ -160,7 +160,8 @@ def run_hard_cv():
         "recall": ["mean", "std"],
         "f1": ["mean", "std"],
         "auc": ["mean", "std"]
-    }).round(2)
+    }).round(4)
+    summary.to_csv(os.path.join(data_dir, "detection_hard_summary.csv"))
     print(summary)
     print("\nHard dataset paired differences:")
     print(diff_df.to_string())
