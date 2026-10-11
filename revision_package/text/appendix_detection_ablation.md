@@ -5,7 +5,7 @@ These experiments were run on the 13 behavioural features of the implemented pro
 
 These values were recomputed in this study on the dataset described above, with a fixed seed and cross-validation; Table 5.8 remains the reported result of the integrated pipeline and the values are not directly comparable.
 
-### [Table app_det_primary]: Detection Layer 5-Fold Cross-Validation Performance on Primary Dataset (Mean ± SD)
+### [Table app_det_primary]: Detection Layer 5-Fold Cross-Validation Performance on Primary Dataset (8,000 Samples, Mean ± SD)
 | Detector Model | Accuracy (%) | Precision (%) | Recall (%) | F1-Score (%) | ROC-AUC |
 |---|:---:|:---:|:---:|:---:|:---:|
 | Isolation Forest (IF alone) | 98.66 ± 0.28 | 97.28 ± 1.25 | 97.40 ± 1.42 | 97.33 ± 0.56 | 0.9989 ± 0.0004 |
@@ -28,9 +28,9 @@ Because the 95% confidence interval for the paired F1 difference between Stacked
 | Detector Model | Accuracy (%) | Precision (%) | Recall (%) | F1-Score (%) | ROC-AUC |
 |---|:---:|:---:|:---:|:---:|:---:|
 | Isolation Forest (IF alone) | 84.89 ± 0.48 | 99.53 ± 0.49 | 54.93 ± 1.65 | 70.78 ± 1.28 | 0.9810 ± 0.0037 |
-| Random Forest (RF alone) | 99.18 ± 0.29 | 99.39 ± 0.55 | 98.13 ± 0.90 | 98.76 ± 0.44 | 0.9997 ± 0.0009 |
-| RF + IF (Simple Average) | 99.00 ± 0.35 | 99.86 ± 0.19 | 97.13 ± 1.10 | 98.48 ± 0.55 | 0.9996 ± 0.0011 |
-| Stacked Ensemble (Full) | 99.22 ± 0.22 | 99.20 ± 0.88 | 98.47 ± 0.80 | 98.83 ± 0.33 | 0.9982 ± 0.0022 |
+| Random Forest (RF alone) | 99.18 ± 0.29 | 99.39 ± 0.55 | 98.13 ± 0.90 | 98.76 ± 0.44 | 0.9989 ± 0.0009 |
+| RF + IF (Simple Average) | 99.00 ± 0.35 | 99.86 ± 0.19 | 97.13 ± 1.10 | 98.48 ± 0.55 | 0.9986 ± 0.0011 |
+| Stacked Ensemble (Full) | 99.22 ± 0.22 | 99.20 ± 0.88 | 98.47 ± 0.80 | 98.83 ± 0.33 | 0.9974 ± 0.0022 |
 
 ### [Table app_det_hard_diff]: Paired Per-Fold Differences vs Stacked Ensemble on Hard Dataset (Stacked Minus Model)
 | Comparison | F1 Difference (pp) [Mean ± SD] | 95% CI of Difference | Paired $t$ | $p$-value | ROC-AUC Difference [Mean ± SD] | 95% CI of Difference | Paired $t$ | $p$-value |

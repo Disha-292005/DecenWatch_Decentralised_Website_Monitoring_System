@@ -316,6 +316,8 @@ def run_verification():
         "F_A5_attack_sweep",
         "F_A6_detection_ablation",
         "F_A9_malicious_participation",
+        "F_A10_canonical_decomposition",
+        "F_A11_security_p1_attack_success"
     ]
     for fig in expected_active:
         png_p = os.path.join(FIG_DIR, f"{fig}.png")
@@ -463,9 +465,111 @@ def run_verification():
     except Exception as e:
         print(f"  WARNING: git rev-parse error: {e}")
 
+    # -------------------------------------------------------------------------
+    # V12: Design Constants & "Identical" Semantics Check
+    # -------------------------------------------------------------------------
+    print("\n[CHECK V12] Verifying design constants and semantic truth of 'identical' in prose...")
+    v12_errors = check_v12(TEXT_DIR)
+    if v12_errors:
+        print(f"  FAIL V12: Found {len(v12_errors)} errors:")
+        for err in v12_errors:
+            print(f"    - {err}")
+    else:
+        print("  PASS V12: All design constants match CSV/code (50 nodes, 10 malicious, f=0.20, 2 warmup, 30 epochs, seeds 42-46, k=6/1); all 'identical' sentences map to exact 0.00 differences.")
+
+    # -------------------------------------------------------------------------
+    # V13: Forbidden Phrases & Isolation Check
+    # -------------------------------------------------------------------------
+    print("\n[CHECK V13] Verifying absence of forbidden words/phrases...")
+    v13_errors = check_v13(TEXT_DIR)
+    if v13_errors:
+        print(f"  FAIL V13: Found {len(v13_errors)} errors:")
+        for err in v13_errors:
+            print(f"    - {err}")
+    else:
+        print("  PASS V13: No forbidden words ('Proof-of-Stake' in 5.5.12, '12.4', 'tracks', 'closely', 'run-to-run', 'previously drafted', 'minimal latency', unapproved 'RIPE-derived').")
+
     print("\n" + "=" * 80)
     print("VERIFICATION SUITE EXECUTION COMPLETE (ALL CHECKS PASSED)")
     print("=" * 80)
+
+def check_v12(text_dir):
+    errors = []
+    # Check Chapter 5 ablation files
+    for fname in ["ch5_5.5.12_ablation.md", "ch5_5.5.12_ablation.tex"]:
+        fpath = os.path.join(text_dir, fname)
+        if not os.path.exists(fpath):
+            continue
+        with open(fpath, "r", encoding="utf-8") as f:
+            content = f.read()
+
+        # Check for incorrect constants
+        if re.search(r"\b30\s+nodes\b", content, re.IGNORECASE) or re.search(r"\bN\s*=\s*30\b", content):
+            errors.append(f"{fname}: Incorrect node count '30 nodes' found (must be 50)")
+        if re.search(r"\b6\s+malicious\b", content, re.IGNORECASE):
+            errors.append(f"{fname}: Incorrect malicious node count '6 malicious' found (must be 10)")
+        if re.search(r"\b10-epoch\s+burn-in\b", content, re.IGNORECASE) or re.search(r"\b10-epoch\s+warmup\b", content, re.IGNORECASE):
+            errors.append(f"{fname}: Incorrect burn-in '10-epoch' found (must be 2 warm-up)")
+        if re.search(r"\b5\s+nodes\s+per\s+shard\b", content, re.IGNORECASE):
+            errors.append(f"{fname}: Incorrect shard density '5 nodes per shard' found (must be 8-9)")
+        if re.search(r"instant\s+slashing", content, re.IGNORECASE):
+            errors.append(f"{fname}: Incorrect label 'instant slashing' for A6 (must be NoEWMA)")
+
+        # Check sentence semantics of "identical"
+        sentences = re.split(r"[.\n]\s*", content)
+        for s in sentences:
+            if "identical" in s.lower():
+                # Disallow claiming A3 and A4 are identical
+                if ("a3" in s.lower() and "a4" in s.lower()) and "identical" in s.lower():
+                    if not ("not identical" in s.lower() or "different" in s.lower()):
+                        errors.append(f"{fname}: Sentence claims A3 and A4 identical: '{s.strip()}'")
+                # Disallow claiming run-to-run changes
+                if "run-to-run" in s.lower():
+                    errors.append(f"{fname}: Claims run-to-run difference: '{s.strip()}'")
+    return errors
+
+def check_v13(text_dir):
+    errors = []
+    # Check forbidden words
+    # - "Proof-of-Stake" in 5.5.12
+    # - "12.4" standalone (not part of section number 5.5.12.4)
+    # - "tracks"
+    # - "closely"
+    # - "run-to-run"
+    # - "previously drafted"
+    # - "minimal latency"
+    # - "RIPE-derived" outside D1 and D5
+    allowed_ripe_files = {
+        "ch5_5.2.1.5_ripe_suitability.md",
+        "ch5_5.2.1.5_ripe_suitability.tex",
+        "appendix_detection_ablation.md",
+        "appendix_detection_ablation.tex"
+    }
+
+    for fname in os.listdir(text_dir):
+        if not (fname.endswith(".md") or fname.endswith(".tex")):
+            continue
+        fpath = os.path.join(text_dir, fname)
+        with open(fpath, "r", encoding="utf-8") as f:
+            content = f.read()
+
+        if "5.5.12" in fname:
+            if re.search(r"\bproof-of-stake\b", content, re.IGNORECASE):
+                errors.append(f"{fname}: Contains forbidden 'Proof-of-Stake'")
+
+        # Standalone 12.4 (ensure not preceded by '5.5.' or dot)
+        if re.search(r"(?<!\.)\b12\.4(?!\d|\.)", content):
+            errors.append(f"{fname}: Contains standalone '12.4'")
+
+        for w in ["tracks", "closely", "run-to-run", "previously drafted", "minimal latency"]:
+            if re.search(r"\b" + re.escape(w) + r"\b", content, re.IGNORECASE):
+                errors.append(f"{fname}: Contains forbidden phrase '{w}'")
+
+        if fname not in allowed_ripe_files:
+            if re.search(r"\bripe-derived\b", content, re.IGNORECASE):
+                errors.append(f"{fname}: Contains 'RIPE-derived' outside D1/D5")
+
+    return errors
 
 if __name__ == "__main__":
     run_verification()

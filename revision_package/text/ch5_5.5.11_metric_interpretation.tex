@@ -1,11 +1,24 @@
-\subsection{Interpretation and Scope of Experimental Results}
+\subsection{What the Reported Metrics Demonstrate}
 \label{sec:ch5_metric_interpretation}
 
-The quantitative evaluations presented across Sections~5.5.1 through~5.5.8 reflect specific operational scopes and experimental designs. To avoid over-generalization, the results must be interpreted within the boundaries of their respective methodologies:
+The evaluation in this chapter reports metrics at two distinct layers of the system. Detection-layer metrics (Accuracy, Precision, Recall, F1-score and AUC; Table~5.8 and Figure~5.6) quantify how well the stacked machine-learning engine separates malicious from benign monitoring nodes on the RIPE Atlas-derived dataset. System-layer metrics (throughput in TPS, consensus latency and attack success rate; Table~5.9 and Figures~5.7 to~5.13) quantify the behaviour of the integrated blockchain simulation. These metrics measure different aspects of the system and are not interchangeable: a high F1-score or AUC does not by itself imply high throughput or low latency, and a high throughput does not by itself imply accurate detection. The reported results describe the integrated framework, that is, RIPE Atlas-derived telemetry, ML-based anomaly detection, reputation-aware node management and reputation-aware dynamic sharding, under the tested configurations of Table~5.7. They do not, on their own, isolate the independent contribution of each architectural component; Section~\ref{sec:ch5_ablation} addresses this with a controlled ablation.
 
-\begin{enumerate}
-\item \textbf{Integrated Framework vs. Component Attribution}: The headline results in Sections~5.5.1 to~5.5.8 evaluate the complete framework with all architectural components enabled simultaneously. Numerical shares of throughput or consensus latency cannot be attributed to individual components from these multi-node benchmarks alone. Controlled component-level ablation is reported in Section~\ref{sec:ch5_ablation}.
-\item \textbf{Offline Detection Pipeline (Table~5.8)}: The precision, recall, and ROC-AUC metrics characterize offline classification on the RIPE Atlas-derived dataset under supervised and semi-supervised conditions. These metrics demonstrate the model's ability to identify the injected perturbation signatures (Section~5.2.2) against authentic network telemetry; they do not represent real-time mitigation rates on a live peer-to-peer network.
-\item \textbf{Consensus and Byzantine Metrics (Sections~5.5.4--5.5.6)}: Attack success rates and malicious leader election frequencies measure consensus outcomes within the simulated 50-node network under parameterized Byzantine behaviors. They quantify the protection afforded by reputation-weighted selection relative to Proof-of-Work and unweighted baselines.
-\item \textbf{Computational Overhead (Section~5.5.3)}: Wall-clock latencies measure local machine-learning feature extraction and model inference. Network serialization, RPC transport, and blockchain transaction finality are measured separately as part of end-to-end consensus cycles.
-\end{enumerate}
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Metric Taxonomy and Scope of Support}
+\label{tab:abl_metric_taxonomy}
+\begin{tabular}{p{2.2cm}p{1.8cm}p{3.0cm}p{2.2cm}p{3.2cm}p{3.2cm}}
+\toprule
+\textbf{Metric} & \textbf{Layer} & \textbf{Computed from} & \textbf{Canonical value} & \textbf{What it supports} & \textbf{What it does not support} \\
+\midrule
+Accuracy, Precision, Recall, F1-score & Detection layer & Supervised classification on RIPE Atlas dataset (Table~5.8) & Acc 95.32\%, Prec 91.45\%, Rec 84.37\%, F1 87.77\% & Distinguishing malicious from benign reporting profiles & Does not measure blockchain transaction throughput, latency, or mitigation \\
+ROC-AUC & Detection layer & Anomaly ranking across test folds (Table~5.8) & AUC $\approx 0.91$ & Discrimination across varying detection thresholds & Does not measure consensus resilience or leader election vulnerability \\
+Peak Throughput & System layer & Committed TPS across network sizes (Table~5.9) & Peak 1292.05 TPS & Capacity of dynamic sharding protocol under saturated workload & Does not isolate speedup of sharding vs pipelining or batching \\
+Mean Throughput & System layer & Average commit rate across benchmarks (Table~5.9) & Mean $\approx 351.13$ TPS & Baseline capacity under standard evaluation loads & Does not establish separate throughput shares of ML or reputation \\
+Consensus Latency & System layer & End-to-end commit cycle time (Section~5.5.2) & Average $< 620$ ms & Finality latency achieved across sharded committees & Does not decompose latency into network, serialization, or EVM execution \\
+ML Overhead & System layer (Detection cost) & Local inference time per batch (Section~5.5.3) & $\approx 10$ to 35 ms per batch & Feasibility of local anomaly detection on node hardware & Does not include cross-shard network synchronization or RPC overhead \\
+Attack Success Rate & Security layer & Malicious consensus influence under 20\% Byzantine load (Section~5.5.5) & PoW 23.63\% $\pm 1.28$\% vs Prop 4.74\% $\pm 5.90$\% & Resilience of reputation-weighted leader election & Does not provide component-wise attribution to updates vs mitigation \\
+\bottomrule
+\end{tabular}
+\end{table}
