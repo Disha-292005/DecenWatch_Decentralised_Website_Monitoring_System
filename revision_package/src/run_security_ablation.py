@@ -106,6 +106,8 @@ def run_security_trial(
     malicious_allow_or_warn = 0
     honest_penalty_events = 0
     sleeper_first_quarantine = {s: None for s in sleeper_set}
+    sleeper_first_penalty_epoch = {s: None for s in sleeper_set}
+    sleeper_first_penalty_action = {s: None for s in sleeper_set}
 
     # Component wall-clock timing accumulators (in ms)
     times_assign = []
@@ -306,6 +308,8 @@ def run_security_trial(
                     if nid in sleeper_set and epoch >= sleeper_activation_epoch:
                         if action in ("QUARANTINE", "SLASHED") and sleeper_first_quarantine[nid] is None:
                             sleeper_first_quarantine[nid] = epoch - sleeper_activation_epoch
+                            sleeper_first_penalty_epoch[nid] = epoch
+                            sleeper_first_penalty_action[nid] = action
                 elif nid in honest_set:
                     if action in ("QUARANTINE", "SLASHED"):
                         honest_penalty_events += 1
@@ -333,10 +337,17 @@ def run_security_trial(
         ttfq_list = [sleeper_first_quarantine[s] for s in sleeper_set if sleeper_first_quarantine[s] is not None]
         if len(ttfq_list) == len(sleeper_set):
             ttfq_result = float(np.mean(ttfq_list))
+            first_penalty_epoch_val = int(np.mean([sleeper_first_penalty_epoch[s] for s in sleeper_set]))
+            actions_set = sorted(list(set(sleeper_first_penalty_action[s] for s in sleeper_set)))
+            first_penalty_action_val = actions_set[0] if len(actions_set) == 1 else "/".join(actions_set)
         else:
             ttfq_result = "Censored"
+            first_penalty_epoch_val = "Censored"
+            first_penalty_action_val = "NONE"
     else:
         ttfq_result = "N/A"
+        first_penalty_epoch_val = "N/A"
+        first_penalty_action_val = "N/A"
 
     return {
         "status": "OK",
@@ -357,6 +368,8 @@ def run_security_trial(
         "t_mitigation_ms": float(np.mean(times_mitigation)),
         "t_epoch_total_ms": float(np.mean(times_epoch_total)),
         "sleeper_activation_epoch": int(sleeper_activation_epoch),
+        "first_penalty_epoch": first_penalty_epoch_val,
+        "first_penalty_action": first_penalty_action_val,
     }
 
 def run_all_security_ablations():

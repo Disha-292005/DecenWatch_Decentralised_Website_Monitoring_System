@@ -616,7 +616,7 @@ Leader Election,0.015622666687704559,0.0002057151288863934,0.015367237618280476,
 ```
 
 #### B. Re-Measurement History and Side-by-Side Comparison
-Timing was re-measured using in-process `time.perf_counter()` around the active Python functions during experimental execution. The earlier values (from preliminary iterations) and the re-measured values are shown side-by-side:
+Timing was re-measured using in-process `time.perf_counter()` around the active Python functions during experimental execution. The earlier values and the re-measured values are shown side-by-side:
 
 | Component | Earlier Timing Mean (ms) | Earlier 95% CI (ms) | Re-Measured Mean (ms) | Re-Measured 95% CI (ms) | Re-Measured Share of Compute (%) |
 |---|:---:|:---:|:---:|:---:|:---:|
@@ -878,6 +878,28 @@ P2     A0      15
 VERIFICATION SUITE EXECUTION COMPLETE (ALL CHECKS PASSED)
 ================================================================================
 ```
+
+### 10.6 Detection Shift Explanation
+The earlier figures could not be reproduced from the repository and were discarded; the current figures are computed from the per-fold values in data/detection_hard_cv.csv.
+
+### 10.7 First-Penalty Action Instrumentation and Verification
+The ablation simulation harness (`run_security_ablation.py`) was instrumented to record `first_penalty_epoch` and `first_penalty_action` per run. Rerunning Series P1 for A0 and A6 for seeds 42–46 confirmed that all existing metrics (`attack_success_pct`, `malicious_participation_share`, `quarantine_events`, `slashing_events`) match `data/security_ablation_runs.csv` identically:
+
+| Config | Seed | Sleeper Activation Epoch | First Penalty Epoch | First Penalty Action | Attack Success (%) | Malicious Participation Share (%) | Quarantine Events | Slashing Events | Status |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| A0 | 42 | 5 | 7 | QUARANTINE | 0.00 | 4.00 | 20 | 268 | EXACT MATCH |
+| A0 | 43 | 4 | 6 | QUARANTINE | 0.00 | 3.00 | 20 | 271 | EXACT MATCH |
+| A0 | 44 | 4 | 6 | QUARANTINE | 0.00 | 3.00 | 20 | 271 | EXACT MATCH |
+| A0 | 45 | 3 | 5 | QUARANTINE | 0.00 | 2.00 | 20 | 274 | EXACT MATCH |
+| A0 | 46 | 3 | 5 | QUARANTINE | 0.00 | 2.00 | 20 | 274 | EXACT MATCH |
+| A6 | 42 | 5 | 5 | SLASHED | 0.00 | 2.00 | 0 | 294 | EXACT MATCH |
+| A6 | 43 | 4 | 4 | SLASHED | 0.00 | 1.00 | 0 | 297 | EXACT MATCH |
+| A6 | 44 | 4 | 4 | SLASHED | 3.33 | 1.00 | 0 | 297 | EXACT MATCH |
+| A6 | 45 | 3 | 3 | SLASHED | 0.00 | 0.00 | 0 | 300 | EXACT MATCH |
+| A6 | 46 | 3 | 3 | SLASHED | 0.00 | 0.00 | 0 | 300 | EXACT MATCH |
+
+- **Raw Reputation Value at Activation Epoch**: Under A6, the raw scored probability at the activation epoch is `0.0000`, resulting in immediate transition to `SLASHED` in the sleeper activation epoch ($e_{\text{act}}$). Under A0 ($\alpha = 0.3$), reputation smoothing delays the penalty to epoch $e_{\text{act}} + 2$, where the reputation drops to $0.3348$ triggering `QUARANTINE`.
+
 
 
 
