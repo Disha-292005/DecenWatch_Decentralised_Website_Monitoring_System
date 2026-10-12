@@ -2,7 +2,7 @@
 
 **Document Type:** Consolidated Thesis Revision Deliverable  
 **Date:** October 12, 2026  
-**Git Commit Hash:** `dafe8bf6767e76ae0d8932cdb584caf93e9d4e96`  
+**Git Commit Hash:** `3214a09f53a2dee304e2c4497414efcf03995434`  
 **Target Repository:** DecenWatch — Decentralized Website Monitoring Framework  
 
 ---
@@ -455,7 +455,7 @@ All empirical simulations, synthetic dataset generations, and cross-validation s
 - **Hard Evaluation Benchmark Generation**: `random_state = 99` (4,500 samples, noise scale = 0.15).
 
 ## 2. Git Commit Hash and Repository Provenance
-- **Commit Hash (HEAD)**: `dafe8bf6767e76ae0d8932cdb584caf93e9d4e96`
+- **Commit Hash (HEAD)**: `3214a09f53a2dee304e2c4497414efcf03995434`
 - **Active Branch**: `ablation-revision`
 - **Canonical Dataset Baseline**: `canonical.json`, `canonical_table_5_9.csv` (SHA-256 verified immutable).
 - **Single Source of Truth**: `revision_package/data/security_ablation_runs.csv` (160 runs, 0 diffs across reruns).
