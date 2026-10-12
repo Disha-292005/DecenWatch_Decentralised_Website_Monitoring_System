@@ -2,7 +2,7 @@
 
 **Document Type:** Consolidated Thesis Revision Deliverable  
 **Date:** October 12, 2026  
-**Git Commit Hash:** `01463a2dc5a09fe985950f6179872045c3d881ec`  
+**Git Commit Hash:** `dafe8bf6767e76ae0d8932cdb584caf93e9d4e96`  
 **Target Repository:** DecenWatch — Decentralized Website Monitoring Framework  
 
 ---
@@ -10,7 +10,7 @@
 ## Executive Summary of Changes
 This revision package directly addresses Reviewer Comments 1 and 2 by providing empirical ablations, scope qualifications, architectural clarifications, and verification evidence across seven consolidated parts:
 - **Part A (Chapter 4 Insertions)**: Establishes the whole-system scope of attribution for the Chapter 4 simulation (Section 4.4.5).
-- **Part B (Chapter 5 Additions and Amendments)**: Details RIPE Atlas suitability (Section 5.2.1.5, Table 5.10), metric taxonomy distinguishing detection from system layers (Section 5.5.11, Table 5.11), controlled ablation across eight configurations (Section 5.5.12, Tables 5.12–5.17, Figures 5.14–5.18), and scope qualifications for Sections 5.5.7, 5.5.8, 5.5.9, and 5.6.
+- **Part B (Chapter 5 Additions and Amendments)**: Details RIPE Atlas suitability (Section 5.2.1.5, Table 5.10), metric taxonomy distinguishing detection from system layers (Section 5.5.11, Table 5.11), controlled ablation across eight configurations (Section 5.5.12, Tables 5.12–5.18, Figures 5.14–5.18), and scope qualifications for Sections 5.5.7, 5.5.8, 5.5.9, and 5.6.
 - **Part C (Appendix A)**: Provides offline 5-fold cross-validation of the prototype anomaly detection layer on primary and hard datasets (Tables A.1–A.4, Figure 5.17).
 - **Part D (Point-by-Point Response to Reviewer Comments)**: Itemized point-by-point responses to Reviewer Comments 1 and 2, along with a comprehensive compliance matrix.
 - **Part E (Manuscript Insertion Guide and Label Map)**: Continuous thesis numbering scheme, manuscript anchor locations (Table E.1), and code-to-manuscript label map (Table E.2).
@@ -135,12 +135,18 @@ Table 5.13 reports the empirical security outcomes, with Holm-Bonferroni step-do
 | **A6** | 6 | 0.67% ± 1.49% | [-1.18%, 2.52%] | 0.2 | +0.67 | [-1.18%, +2.52%] | 1.00 | 0.74780 | no detectable effect at this sample size |
 | **A8** | 1 | 16.00% ± 7.60% | [6.56%, 25.44%] | 4.8 | +16.00 | [+6.56%, +25.44%] | 4.71 | 0.00926 | measurable vs A1 |
 
-Figure 5.14 presents the P1 attack success rates per configuration, and Figure 5.15 displays the Series P2 attack fraction sweep across f in {0.00, 0.10, 0.30, 0.40, 0.50} (evaluated over 3 independent seeds per level, 15 runs per configuration in total). For each adversarial fraction f, theoretical random expectation evaluates to 1 − (1 − f)^k.
-At f = 0.00, theoretical random expectation evaluates to 0.00 % for k = 6; configuration A3 (k = 6) records 0.00 % ± 0.00 % (signed difference: 0.00 pp) and configuration A0 (k = 6) records 0.00 % ± 0.00 %. In the single-shard baseline family at f = 0.00, theoretical random expectation evaluates to 0.00 % for k = 1; configuration A8 (k = 1) records 0.00 % ± 0.00 % (signed difference: 0.00 pp) and configuration A1 (k = 1) records 0.00 % ± 0.00 %.
-At f = 0.10, theoretical random expectation evaluates to 46.86 % for k = 6; configuration A3 (k = 6) records 37.78 % ± 5.09 % (signed difference: -9.08 pp) and configuration A0 (k = 6) records 0.00 % ± 0.00 %. In the single-shard baseline family at f = 0.10, theoretical random expectation evaluates to 10.00 % for k = 1; configuration A8 (k = 1) records 7.78 % ± 5.09 % (signed difference: -2.22 pp) and configuration A1 (k = 1) records 0.00 % ± 0.00 %.
-At f = 0.30, theoretical random expectation evaluates to 88.24 % for k = 6; configuration A3 (k = 6) records 83.33 % ± 3.33 % (signed difference: -4.91 pp) and configuration A0 (k = 6) records 2.22 % ± 1.92 %. In the single-shard baseline family at f = 0.30, theoretical random expectation evaluates to 30.00 % for k = 1; configuration A8 (k = 1) records 32.22 % ± 5.09 % (signed difference: +2.22 pp) and configuration A1 (k = 1) records 1.11 % ± 1.92 %.
-At f = 0.40, theoretical random expectation evaluates to 95.33 % for k = 6; configuration A3 (k = 6) records 91.11 % ± 1.92 % (signed difference: -4.22 pp) and configuration A0 (k = 6) records 3.33 % ± 0.00 %. In the single-shard baseline family at f = 0.40, theoretical random expectation evaluates to 40.00 % for k = 1; configuration A8 (k = 1) records 41.11 % ± 5.09 % (signed difference: +1.11 pp) and configuration A1 (k = 1) records 0.00 % ± 0.00 %.
-At f = 0.50, theoretical random expectation evaluates to 98.44 % for k = 6; configuration A3 (k = 6) records 96.67 % ± 3.33 % (signed difference: -1.77 pp) and configuration A0 (k = 6) records 3.33 % ± 0.00 %. In the single-shard baseline family at f = 0.50, theoretical random expectation evaluates to 50.00 % for k = 1; configuration A8 (k = 1) records 53.33 % ± 3.33 % (signed difference: +3.33 pp) and configuration A1 (k = 1) records 1.11 % ± 1.92 %.
+Figure 5.14 presents the P1 attack success rates per configuration, and Figure 5.15 displays the Series P2 attack fraction sweep across f in {0.00, 0.10, 0.30, 0.40, 0.50} (evaluated over 3 independent seeds per level, 15 runs per configuration in total).
+
+#### Table 5.14: Adversarial Fraction Sweep Attack Success and Expected Values (Series P2)
+| $f$ | Expected ($k=6$) | A3 Mean ± SD | A3 minus Expected (pp) | A0 Mean ± SD | Expected ($k=1$) | A8 Mean ± SD | A8 minus Expected (pp) | A1 Mean ± SD |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| 0.00 | 0.00% | 0.00% ± 0.00% | 0.00 | 0.00% ± 0.00% | 0.00% | 0.00% ± 0.00% | 0.00 | 0.00% ± 0.00% |
+| 0.10 | 46.86% | 37.78% ± 5.09% | -9.08 | 0.00% ± 0.00% | 10.00% | 7.78% ± 5.09% | -2.22 | 0.00% ± 0.00% |
+| 0.30 | 88.24% | 83.33% ± 3.33% | -4.90 | 2.22% ± 1.92% | 30.00% | 32.22% ± 5.09% | +2.22 | 1.11% ± 1.92% |
+| 0.40 | 95.33% | 91.11% ± 1.92% | -4.22 | 3.33% ± 0.00% | 40.00% | 41.11% ± 5.09% | +1.11 | 0.00% ± 0.00% |
+| 0.50 | 98.44% | 96.67% ± 3.33% | -1.77 | 3.33% ± 0.00% | 50.00% | 53.33% ± 3.33% | +3.33 | 1.11% ± 1.92% |
+
+In the P2 sweep the full system (A0) records non-zero values at f ≥ 0.30 (2.22% ± 1.92% at f = 0.30, 3.33% ± 0.00% at f = 0.40 and 0.50); A1, the single-shard full system, records 1.11% ± 1.92% at f = 0.30, 0.00% ± 0.00% at f = 0.40, and 1.11% ± 1.92% at f = 0.50.
 
 ![Figure 5.14: Security Ablation Attack Success Proxy (P1)](figures/F_A11_security_p1_attack_success.png){width=6in}
 
@@ -151,12 +157,12 @@ At f = 0.50, theoretical random expectation evaluates to 98.44 % for k = 6; conf
 *Figure 5.15: Attack Success Rate vs. Adversarial Fraction (P2 Sweep). Measured attack success rate (%) as a function of adversarial node fraction $f \in [0.10, 0.50]$ for multi-shard ($k=6$) and single-shard ($k=1$) configurations, compared against the theoretical unweighted random baseline $1 - (1 - f)^k$ (dashed line).*
 
 #### 5.5.12.4 Mitigation and Participation Dynamics
-Table 5.14 and Figure 5.16 report the node participation and penalty enforcement outcomes across the 30 measured epochs:
+Table 5.15 and Figure 5.16 report the node participation and penalty enforcement outcomes across the 30 measured epochs:
 1. **Malicious participation share**: the proportion of malicious node-epochs receiving ALLOW or WARN actions rather than penalties. The denominator is the total number of malicious node-epochs across the 30 measured epochs (10 malicious nodes × 30 epochs = 300 malicious node-epochs per seed; 1,500 total across all 5 seeds). Sleeper agents count 3 nodes per seed (int(10 * 0.3) = 3 sleeper nodes). Before sleeper activation (activation epochs drawn per seed from {3, 4, 5}: epoch 5 in seed 42, 4 in seeds 43 and 44, 3 in seeds 45 and 46), sleeper agents behave honestly and receive ALLOW actions; dormant sleeper node-epochs count 6 in seed 42, 3 in seeds 43 and 44, and 0 in seeds 45 and 46 (mean 2.40 per seed). Across all 30 epochs, malicious participation share under A0 is 2.80% ± 0.84%. If restricted to post-activation epochs, the malicious participation share is 2.02% ± 0.02%. For A4, A5, and A8, the malicious participation share is 100 % by construction: with ML scoring or mitigation disabled the harness assigns ALLOW to every node, so this result follows from the definition and is not an empirical finding. Paired $t$ and $p$ values are not reported for these rows.
 2. **Honest penalty rate**: honest_penalty_rate was 0 % in all configurations across all seeds.
 3. **Time to first penalty (quarantine or slash)**: Time-to-first-penalty (quarantine or slash) is determined by the EWMA update rule (alpha = 0.3) and the penalty threshold, so zero variance is expected and is not an empirical finding. Without exponential smoothing (A6, alpha = 1.0), time to first penalty (quarantine or slash) is 0.0 ± 0.0 epochs across all seeds (malicious sleeper nodes receive slashing penalties in the sleeper activation epoch, where the logged raw reputation value is 0.0000), representing a consistent difference of -2.0 epochs relative to A0 (2.0 ± 0.0 epochs, where sleeper nodes receive quarantine penalties after 2 epochs of smoothing with alpha = 0.3); paired t is undefined because differences have zero variance; sign test p = 0.0625, which cannot reach 0.05 at n = 5 seeds. Because honest_penalty_rate was 0 % in all configurations, this harness cannot measure the stability benefit that EWMA smoothing is designed to provide.
 
-#### Table 5.14: Mitigation and Node Participation Dynamics
+#### Table 5.15: Mitigation and Node Participation Dynamics
 | Config ID | Description | Malicious Participation Share (%) [Mean ± SD] | 95% CI (%) | Difference vs Ref (pp) | $p$-value (Holm) | Honest Penalty Rate (%) | Time to First Penalty (Quarantine or Slash) [Epochs] | Classification |
 |---|---|:---:|:---:|:---:|:---:|:---:|:---:|---|
 | **A0** (Reference) | Full system | 2.80% ± 0.84% | [1.76%, 3.84%] | — | — | 0.00% | 2.0 ± 0.0 | reference |
@@ -173,9 +179,9 @@ Table 5.14 and Figure 5.16 report the node participation and penalty enforcement
 *Figure 5.16: Malicious Node Participation Share (P1). Malicious node participation share (%) across ablation configurations. Configurations A4, A5, and A8 experience 100% participation by construction due to inactive mitigation.*
 
 #### 5.5.12.5 Detection Layer Ablation
-To evaluate the contribution of individual machine learning components within the anomaly detection pipeline, 5-fold cross-validation ablations were conducted on the 8,000 samples of the primary prototype dataset across its 13 behavioural features: accuracy, false_positive_rate, false_negative_rate, avg_rt_error, max_rt_error, peer_agreement_rate, historical_accuracy, accuracy_std_dev, report_consistency, sudden_change_score, ssl_accuracy, uptime_deviation, rt_consistency. A secondary evaluation on an adversarial hard benchmark of 4,500 samples was also performed. The full methodology, performance metrics, and paired fold-difference analyses are detailed in Appendix Section A, with summary comparisons shown in Figure 5.17 and Table 5.15. These 13 behavioural features are those of the implemented prototype and differ from the eight RIPE-derived features of Section 5.2.1.4 used for Table 5.8; the detection ablation therefore compares model variants on the prototype's feature set and is not a re-evaluation of the reported pipeline.
+To evaluate the contribution of individual machine learning components within the anomaly detection pipeline, 5-fold cross-validation ablations were conducted on the 8,000 samples of the primary prototype dataset across its 13 behavioural features: accuracy, false_positive_rate, false_negative_rate, avg_rt_error, max_rt_error, peer_agreement_rate, historical_accuracy, accuracy_std_dev, report_consistency, sudden_change_score, ssl_accuracy, uptime_deviation, rt_consistency. A secondary evaluation on an adversarial hard benchmark of 4,500 samples was also performed. The full methodology, performance metrics, and paired fold-difference analyses are detailed in Appendix Section A, with summary comparisons shown in Figure 5.17 and Table 5.16. These 13 behavioural features are those of the implemented prototype and differ from the eight RIPE-derived features of Section 5.2.1.4 used for Table 5.8; the detection ablation therefore compares model variants on the prototype's feature set and is not a re-evaluation of the reported pipeline.
 
-#### Table 5.15: Detection Layer Cross-Validation Summary
+#### Table 5.16: Detection Layer Cross-Validation Summary
 | Detector Model | Primary F1 (%) [Mean ± SD] | Primary ROC-AUC | Hard F1 (%) [Mean ± SD] | Hard ROC-AUC |
 |---|:---:|:---:|:---:|:---:|
 | Isolation Forest (IF alone) | 97.33 ± 0.56 | 0.9989 ± 0.0004 | 70.78 ± 1.28 | 0.9810 ± 0.0037 |
@@ -184,9 +190,9 @@ To evaluate the contribution of individual machine learning components within th
 | Stacked Ensemble (Full) | 99.85 ± 0.16 | 0.9982 ± 0.0033 | 98.83 ± 0.33 | 0.9974 ± 0.0022 |
 
 #### 5.5.12.6 Measured Compute Overhead
-Table 5.16 reports the measured in-process wall-clock overhead across components evaluated in this harness, timed using `time.perf_counter()` around the real Python function executions (30 measured epochs per run, 5 seeds, 50 nodes). Values are reported to 4 significant digits with 95% confidence intervals. The total measured in-process compute time across all five subroutines averages 52.88 ms per epoch across the 50-node network. The "Share of Measured Compute" represents the exact component execution time divided by the sum of the five listed means (52.88 ms).
+Table 5.17 reports the measured in-process wall-clock overhead across components evaluated in this harness, timed using `time.perf_counter()` around the real Python function executions (30 measured epochs per run, 5 seeds, 50 nodes). Values are reported to 4 significant digits with 95% confidence intervals. The total measured in-process compute time across all five subroutines averages 52.88 ms per epoch across the 50-node network. The "Share of Measured Compute" represents the exact component execution time divided by the sum of the five listed means (52.88 ms).
 
-#### Table 5.16: Measured Execution Time Overhead by Pipeline Stage
+#### Table 5.17: Measured Execution Time Overhead by Pipeline Stage
 | Consensus Pipeline Stage | Mean Execution Time (ms) | 95% CI (ms) | Share of Measured Compute (%) |
 |---|:---:|:---:|:---:|
 | ML Scoring | 52.82 | [52.54, 53.09] | 99.88% |
@@ -199,9 +205,9 @@ Measured in-process wall-clock overhead in this harness (30 measured epochs per 
 Shares are computed as component_mean / sum of the five listed means (sum = 52.88 ms): ML Scoring 99.88%, Shard Assignment 0.0524%, Leader Election 0.0295%, Mitigation Evaluation 0.0226%, EWMA Smoothing 0.0186%.
 
 #### 5.5.12.7 Observational Decomposition of Canonical Table 5.9
-Table 5.17 provides an observational, non-causal decomposition of headline Table 5.9, reporting proposed throughput per shard, the ratio of proposed throughput to Proof-of-Work, and consensus latency reduction relative to PoW across all 20 network scales evaluated in the canonical benchmark (illustrated in Figure 5.18).
+Table 5.18 provides an observational, non-causal decomposition of headline Table 5.9, reporting proposed throughput per shard, the ratio of proposed throughput to Proof-of-Work, and consensus latency reduction relative to PoW across all 20 network scales evaluated in the canonical benchmark (illustrated in Figure 5.18).
 
-#### Table 5.17: Observational Scaling Decomposition (Derived from Table 5.9)
+#### Table 5.18: Observational Scaling Decomposition (Derived from Table 5.9)
 | Network Size ($N$) | Shards ($k$) | Proposed TPS | PoW TPS | Proposed TPS / Shard | Proposed-to-PoW TPS Ratio | Latency reduction (%) |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | 10 | 1 | 360 | 201 | 360.0 | 1.791 | 43.94 % |
@@ -319,41 +325,33 @@ On the hard dataset, the paired F1 confidence interval between Stacked Ensemble 
 
 # PART D: POINT-BY-POINT RESPONSE TO REVIEWER COMMENTS
 
-## Point-by-Point Response to Reviewer Comments
-
 This document provides our detailed response to Reviewer Comments 1 and 2, outlining the architectural clarifications, new empirical ablation studies, methodological analyses, and textual amendments incorporated into the thesis revision package.
 
 ---
 
 ### Response to Reviewer Comment 1
 
-#### Reviewer Comment 1 (Verbatim)
-> *"The paper reports substantial improvements in throughput and latency. The candidate must clarify how much of the improvement comes from the proposed ML-based consensus mechanism itself versus sharding, dynamic difficulty adjustment, and other architectural modifications, so the reader can distinguish the contribution of each component. Required explanation: the current comparative results do not independently quantify the percentage of throughput or latency improvement attributable to each component. Such attribution requires controlled ablation experiments in which one component is removed or disabled at a time while dataset, workload, random seeds, network size and other parameters are held constant. Unless a corresponding controlled experiment is reported, no separate numerical gain is assigned to difficulty adjustment, reputation, mitigation or sharding. The results support the performance of the integrated framework under the tested settings, not a causal percentage contribution per component."*
+**Reviewer Comment 1 (Verbatim)**: "The paper reports substantial improvements in throughput and latency. The candidate must clarify how much of the improvement comes from the proposed ML-based consensus mechanism itself versus sharding, dynamic difficulty adjustment, and other architectural modifications, so the reader can distinguish the contribution of each component. Required explanation: the current comparative results do not independently quantify the percentage of throughput or latency improvement attributable to each component. Such attribution requires controlled ablation experiments in which one component is removed or disabled at a time while dataset, workload, random seeds, network size and other parameters are held constant. Unless a corresponding controlled experiment is reported, no separate numerical gain is assigned to difficulty adjustment, reputation, mitigation or sharding. The results support the performance of the integrated framework under the tested settings, not a causal percentage contribution per component."
 
-#### Response
-We thank the reviewer. The throughput and latency results of Sections 5.5.1 to 5.5.8 characterise the integrated framework under the tested configurations, and the original manuscript did not assign separate numerical gains to individual components. We have revised the attribution wording in Sections 5.5.7 to 5.5.9 and added a Chapter 4 scope statement (Section 4.4.5). We also added a controlled ablation (new Section 5.5.12) in which one component at a time was disabled with the dataset generator, workload, seeds (42 to 46), network size (50 nodes) and epoch settings held constant. The ablation covers the security layer and the detection layer. Under that configuration, disabling reputation-weighted leader election (+71.33 pp) or ML scoring (+77.33 pp) increased the leader-election attack proxy, while no detectable effect was found for mitigation or EWMA smoothing on that metric. A controlled throughput and latency ablation was not possible with the available harness, which does not measure live committed transactions per second, and we therefore do not claim component-wise throughput or latency percentages; this is stated in Section 5.5.12 and listed as future work. Dynamic difficulty adjustment is a Proof-of-Work parameter that exists only in the PoW baseline; the proposed framework does not include it, so no gain is attributed to it. A requirement-by-requirement summary is given in Part G.
+**Response**: We thank the reviewer. The throughput and latency results of Sections 5.5.1 to 5.5.8 characterise the integrated framework under the tested configurations, and the original manuscript did not assign separate numerical gains to individual components. We have revised the attribution wording in Sections 5.5.7 to 5.5.9 and added a Chapter 4 scope statement (Section 4.4.5). We also added a controlled ablation (new Section 5.5.12) in which one component at a time was disabled with the dataset generator, workload, seeds (42 to 46), network size (50 nodes) and epoch settings held constant. The ablation covers the security layer and the detection layer. Under that configuration, disabling reputation-weighted leader election (+71.33 pp) or ML scoring (+77.33 pp) increased the leader-election attack proxy, while no detectable effect was found for mitigation or EWMA smoothing on that metric. A controlled throughput and latency ablation was not possible with the available harness, which does not measure live committed transactions per second, and we therefore do not claim component-wise throughput or latency percentages; this is stated in Section 5.5.12 and listed as future work. Dynamic difficulty adjustment is a Proof-of-Work parameter that exists only in the PoW baseline; the proposed framework does not include it, so no gain is attributed to it. A requirement-by-requirement summary is given in Part G.
 
-#### Where Changed
+**Where Changed**:
 - **Section 4.4.5**: Added Chapter 4 Scope of Attribution statement clarifying whole-system evaluation.
 - **Section 5.2.1.5**: Added RIPE Atlas suitability rationale, telemetry feature derivation, and synthetic perturbation scope (Table 5.10).
 - **Sections 5.5.7, 5.5.8, 5.5.9, 5.6**: Appended whole-system attribution clarifications.
 - **Section 5.5.11**: Added Metric Taxonomy and Scope of Support table (Table 5.11) distinguishing detection metrics from system metrics.
-- **Section 5.5.12**: Added controlled ablation study with design constants (Table 5.12), security ablation results (Table 5.13, Figures 5.14, 5.15), mitigation dynamics (Table 5.14, Figure 5.16), detection ablation (Table 5.15, Figure 5.17), computational overhead (Table 5.16), and observational decomposition (Table 5.17, Figure 5.18).
+- **Section 5.5.12**: Added controlled ablation study with design constants (Table 5.12), security ablation results (Table 5.13, Table 5.14, Figures 5.14, 5.15), mitigation dynamics (Table 5.15, Figure 5.16), detection ablation (Table 5.16, Figure 5.17), computational overhead (Table 5.17), and observational decomposition (Table 5.18, Figure 5.18).
 - **Appendix**: Added prototype detection ablation and paired difference evaluations (Tables A.1–A.4).
 
 ---
 
 ### Response to Reviewer Comment 2
 
-#### Reviewer Comment 2 (Verbatim)
-> *"Part (a): Clarify what the website-monitoring (RIPE Atlas) results demonstrate. They evaluate the combined architecture: RIPE Atlas-derived telemetry, ML anomaly detection, reputation-aware node management, sharded processing. F1-score and AUC describe the classification performance of the anomaly-detection pipeline; throughput and latency describe the integrated blockchain simulation. These measure different aspects and must not be treated as interchangeable evidence.*  
-> *Part (b): The current experiments show combined performance and do not isolate component contributions. To quantify individual effects, a controlled ablation compares the same system with and without sharding, with fixed versus ML-predicted difficulty, and with versus without reputation-based mitigation, using the same workload and repeated runs. Without it, improvements are attributed to the integrated framework as a whole and no unmeasured component-wise percentages are claimed.*  
-> *Part (c): Explain more explicitly why the RIPE Atlas dataset is particularly suitable for validating the framework: it provides distributed measurements from geographically distributed probes and complementary Ping and HTTP measurements, from which latency, RTT, variability and website-failure characteristics are derived."*
+**Reviewer Comment 2 (Verbatim)**: "Part (a): Clarify what the website-monitoring (RIPE Atlas) results demonstrate. They evaluate the combined architecture: RIPE Atlas-derived telemetry, ML anomaly detection, reputation-aware node management, sharded processing. F1-score and AUC describe the classification performance of the anomaly-detection pipeline; throughput and latency describe the integrated blockchain simulation. These measure different aspects and must not be treated as interchangeable evidence. Part (b): The current experiments show combined performance and do not isolate component contributions. To quantify individual effects, a controlled ablation compares the same system with and without sharding, with fixed versus ML-predicted difficulty, and with versus without reputation-based mitigation, using the same workload and repeated runs. Without it, improvements are attributed to the integrated framework as a whole and no unmeasured component-wise percentages are claimed. Part (c): Explain more explicitly why the RIPE Atlas dataset is particularly suitable for validating the framework: it provides distributed measurements from geographically distributed probes and complementary Ping and HTTP measurements, from which latency, RTT, variability and website-failure characteristics are derived."
 
-#### Response
-New Section 5.5.11 states that detection-layer metrics (F1-score, AUC) and system-layer metrics (throughput, latency) measure different aspects and are not interchangeable evidence, and that the results describe the integrated framework. Section 5.5.12 provides controlled comparisons with and without ML scoring, reputation-based leader election and shard assignment, mitigation, and EWMA smoothing, using the same workload and repeated runs; the shard-count dependence of the metric is explained and only equal-shard-count configurations are compared. A throughput and latency ablation and a with/without sharding comparison are not reported (stated limitation). New Section 5.2.1.5 explains why RIPE Atlas suits the framework: many distributed probes, complementary ping and HTTP measurements, the derived latency, RTT, variability and failure-rate features, and a predominantly honest baseline for controlled adversary injection; it also states that adversarial behaviour is injected. A requirement-by-requirement summary is given in Part G.
+**Response**: New Section 5.5.11 states that detection-layer metrics (F1-score, AUC) and system-layer metrics (throughput, latency) measure different aspects and are not interchangeable evidence, and that the results describe the integrated framework. Section 5.5.12 provides controlled comparisons with and without ML scoring, reputation-based leader election and shard assignment, mitigation, and EWMA smoothing, using the same workload and repeated runs; the shard-count dependence of the metric is explained and only equal-shard-count configurations are compared. A throughput and latency ablation and a with/without sharding comparison are not reported (stated limitation). New Section 5.2.1.5 explains why RIPE Atlas suits the framework: many distributed probes, complementary ping and HTTP measurements, the derived latency, RTT, variability and failure-rate features, and a predominantly honest baseline for controlled adversary injection; it also states that adversarial behaviour is injected. A requirement-by-requirement summary is given in Part G.
 
-#### Where Changed
+**Where Changed**:
 - **Section 5.2.1.5**: Details the 5 validation properties (P1–P5), platform mapping (Table 5.10), and complementary ping/HTTP measurement roles.
 - **Section 5.5.11**: Formulates metric taxonomy (Table 5.11) separating detection and system layers.
 - **Section 5.5.12**: Implements controlled ablation (50 nodes, seeds 42–46, 30 epochs) isolating ML, reputation leadership, mitigation, and EWMA under equal-shard comparisons.
@@ -366,16 +364,16 @@ New Section 5.5.11 states that detection-layer metrics (F1-score, AUC) and syste
 
 | # | Requirement / Intent | Thesis Section / Artifact | Table / Figure | Status |
 |---|---|---|---|---|
-| 1 | Clarify component contributions vs sharding, difficulty adjustment, and architectural modifications | Sec. 5.5.12.1, Sec. 5.5.12.3, Sec. 5.5.12.8 | Table 5.12, Table 5.13, Table 5.16 | Addressed for the security and detection layers; not claimed for throughput and latency |
+| 1 | Clarify component contributions vs sharding, difficulty adjustment, and architectural modifications | Sec. 5.5.12.1, Sec. 5.5.12.3, Sec. 5.5.12.8 | Table 5.12, Table 5.13, Table 5.14, Table 5.17 | Addressed for the security and detection layers; not claimed for throughput and latency |
 | 2 | State comparative results do not independently quantify percentage throughput/latency per component | Sec. 5.5.12.1, Sec. 5.5.7, Sec. 5.5.8, Sec. 5.5.9 | — | Addressed |
-| 3 | Controlled ablation holding dataset, workload, seeds, network size, and parameters constant | Sec. 5.5.12.2, `security_ablation_runs.csv` | Table 5.12, Table 5.13 | Addressed |
-| 4 | Assign no separate numerical gain to difficulty adjustment, reputation, mitigation, or sharding | Sec. 5.5.12.1, Sec. 5.5.12.3, Sec. 5.5.12.8 | Table 5.13, Table 5.16 | Addressed |
+| 3 | Controlled ablation holding dataset, workload, seeds, network size, and parameters constant | Sec. 5.5.12.2, `security_ablation_runs.csv` | Table 5.12, Table 5.13, Table 5.14 | Addressed |
+| 4 | Assign no separate numerical gain to difficulty adjustment, reputation, mitigation, or sharding | Sec. 5.5.12.1, Sec. 5.5.12.3, Sec. 5.5.12.8 | Table 5.13, Table 5.14, Table 5.17 | Addressed |
 | 5 | State results support performance of integrated framework under tested settings, not causal percentages | Sec. 5.5.7, Sec. 5.5.9, Sec. 5.5.12.1, Sec. 5.5.12.9 | — | Addressed |
 | 6 | Clarify what RIPE Atlas results demonstrate (combined architecture: telemetry, ML, reputation, sharding) | Sec. 5.5.11, Sec. 5.2.1.5 | Table 5.11, Table 5.10 | Addressed |
 | 7 | Distinguish detection metrics (F1, AUC) from system metrics (throughput, latency); not interchangeable | Sec. 5.5.11 | Table 5.11 | Addressed |
 | 8 | Controlled ablation comparing with/without sharding | Sec. 5.5.12.1, Sec. 5.5.12.3 | Table 5.12, Table 5.13 | Not claimed (stated limitation) |
 | 9 | Fixed-versus-adaptive / predicted difficulty comparison | Sec. 5.5.12.8 | — | Addressed: feature absent |
-| 10 | With versus without reputation-based mitigation on same workload and repeated runs | Sec. 5.5.12.4, Sec. 5.5.12.9 | Table 5.13, Table 5.14 | Addressed with stated limitation: participation result is by construction; leader-election proxy shows no difference |
+| 10 | With versus without reputation-based mitigation on same workload and repeated runs | Sec. 5.5.12.4, Sec. 5.5.12.9 | Table 5.13, Table 5.15 | Addressed with stated limitation: participation result is by construction; leader-election proxy shows no difference |
 | 11 | Component-wise throughput and latency percentage contributions | Sec. 5.5.12.1, Sec. 4.4.5 | — | Not claimed (stated limitation) |
 | 12 | Explain why RIPE Atlas dataset suits framework: distributed probes, ping + HTTP, latency, RTT, failure | Sec. 5.2.1.5 | Table 5.10 | Addressed |
 | 13 | Clarify adversarial behaviour is injected rather than observed in raw RIPE Atlas telemetry | Sec. 5.2.1.5 | Table 5.10 | Addressed |
@@ -400,11 +398,12 @@ The thesis currently concludes Chapter 4 with Section 4.4.4, and Chapter 5 table
 | `tab:abl_security` | **Table 5.13** | Table | Inside Section 5.5.12.3 | Malicious leader selection rate results ($f=20\%$) |
 | `fig:abl_p1_attack` | **Figure 5.14** | Figure (F_A11) | Inside Section 5.5.12.3 | Attack success rate per configuration ($k=6, k=1$) |
 | `fig:abl_p2_sweep` | **Figure 5.15** | Figure (F_A5) | Inside Section 5.5.12.3 | Attack success vs adversary ratio ($f \in [0.10, 0.50]$) |
-| `tab:abl_participation` | **Table 5.14** | Table | Inside Section 5.5.12.4 | Mitigation and node participation dynamics |
+| `tab:abl_p2_sweep` | **Table 5.14** | Table | Inside Section 5.5.12.3 | Adversarial fraction sweep attack success and expected values (Series P2) |
+| `tab:abl_participation` | **Table 5.15** | Table | Inside Section 5.5.12.4 | Mitigation and node participation dynamics |
 | `fig:abl_participation` | **Figure 5.16** | Figure (F_A9) | Inside Section 5.5.12.4 | Malicious node participation share (%) |
-| `tab:abl_detection` | **Table 5.15** | Table | Inside Section 5.5.12.5 | Anomaly detection model ablation summary |
-| `tab:abl_overhead` | **Table 5.16** | Table | Inside Section 5.5.12.6 | Measured algorithmic compute overhead |
-| `tab:abl_decomp` | **Table 5.17** | Table | Inside Section 5.5.12.7 | Observational scaling decomposition of Table 5.9 |
+| `tab:abl_detection` | **Table 5.16** | Table | Inside Section 5.5.12.5 | Anomaly detection model ablation summary |
+| `tab:abl_overhead` | **Table 5.17** | Table | Inside Section 5.5.12.6 | Measured algorithmic compute overhead |
+| `tab:abl_decomp` | **Table 5.18** | Table | Inside Section 5.5.12.7 | Observational scaling decomposition of Table 5.9 |
 | `fig:abl_decomp` | **Figure 5.18** | Figure (F_A10) | Inside Section 5.5.12.7 | Proposed TPS/shard and PoW speedup ratio |
 | `scope:5.5.7` | Amendment (a) | Paragraph | Section 5.5.7, following three design components list | PoW baseline whole-system property clarification |
 | `scope:5.5.8` | Amendment (b) | Paragraph | Section 5.5.8, at the very end of the section | Protocol-level comparison caveat |
@@ -425,13 +424,14 @@ The thesis currently concludes Chapter 4 with Section 4.4.4, and Chapter 5 table
 | `tab:abl_metric_taxonomy` | Section 5.5.11 | **Table 5.11** | Metric Taxonomy and Scope of Support |
 | `tab:abl_design` | Section 5.5.12.2 | **Table 5.12** | Controlled Ablation Configuration Definitions |
 | `tab:abl_security` | Section 5.5.12.3 | **Table 5.13** | Security Ablation Results (Malicious Leader Selection Rate, $f=20\%$) |
+| `tab:abl_p2_sweep` | Section 5.5.12.3 | **Table 5.14** | Adversarial Fraction Sweep Attack Success and Expected Values (Series P2) |
 | `fig:abl_p1_attack` | Section 5.5.12.3 | **Figure 5.14** | Security Ablation Attack Success Proxy (P1) |
 | `fig:abl_p2_sweep` | Section 5.5.12.3 | **Figure 5.15** | Attack Success Rate vs. Adversarial Fraction (P2 Sweep) |
-| `tab:abl_participation` | Section 5.5.12.4 | **Table 5.14** | Mitigation and Node Participation Dynamics |
+| `tab:abl_participation` | Section 5.5.12.4 | **Table 5.15** | Mitigation and Node Participation Dynamics |
 | `fig:abl_participation` | Section 5.5.12.4 | **Figure 5.16** | Malicious Node Participation Share (P1) |
-| `tab:abl_detection_summary` | Section 5.5.12.5 | **Table 5.15** | Detection Layer Cross-Validation Summary |
-| `tab:abl_overhead` | Section 5.5.12.6 | **Table 5.16** | Measured Execution Time Overhead by Pipeline Stage |
-| `tab:abl_canonical_decomp` | Section 5.5.12.7 | **Table 5.17** | Observational Scaling Decomposition (Derived from Table 5.9) |
+| `tab:abl_detection_summary` | Section 5.5.12.5 | **Table 5.16** | Detection Layer Cross-Validation Summary |
+| `tab:abl_overhead` | Section 5.5.12.6 | **Table 5.17** | Measured Execution Time Overhead by Pipeline Stage |
+| `tab:abl_canonical_decomp` | Section 5.5.12.7 | **Table 5.18** | Observational Scaling Decomposition (Derived from Table 5.9) |
 | `fig:abl_decomp` | Section 5.5.12.7 | **Figure 5.18** | Observational Scaling Decomposition (Canonical Table 5.9) |
 | `tab:app_det_primary` | Appendix A | **Table A.1** | Detection Layer 5-Fold Cross-Validation Performance on Primary Dataset |
 | `tab:app_det_primary_diff` | Appendix A | **Table A.2** | Paired Per-Fold Differences vs Stacked Ensemble on Primary Dataset |
@@ -455,7 +455,7 @@ All empirical simulations, synthetic dataset generations, and cross-validation s
 - **Hard Evaluation Benchmark Generation**: `random_state = 99` (4,500 samples, noise scale = 0.15).
 
 ## 2. Git Commit Hash and Repository Provenance
-- **Commit Hash (HEAD)**: `01463a2dc5a09fe985950f6179872045c3d881ec`
+- **Commit Hash (HEAD)**: `dafe8bf6767e76ae0d8932cdb584caf93e9d4e96`
 - **Active Branch**: `ablation-revision`
 - **Canonical Dataset Baseline**: `canonical.json`, `canonical_table_5_9.csv` (SHA-256 verified immutable).
 - **Single Source of Truth**: `revision_package/data/security_ablation_runs.csv` (160 runs, 0 diffs across reruns).
@@ -520,14 +520,14 @@ python independent_check.py revision_package/text/ch5_5.5.12_ablation.md
 | Requirement | What was done | Where | Status |
 |---|---|---|---|
 | Reviewer 1: clarify how much of the improvement comes from the ML-based consensus versus sharding, difficulty adjustment and other architectural changes | Attribution statements added: results are attributed to the integrated framework under the tested settings; differences against PoW, RepChain and ICN-Rep are described as differences between complete systems | Sec. 4.4.5, 5.5.7, 5.5.8, 5.5.9, 5.5.12.1, 5.6 | Addressed |
-| Reviewer 1: controlled ablation, one component disabled at a time, dataset, workload, seeds, network size held constant | Eight configurations (A0–A6, A8), 5 seeds, 50 nodes, 10 malicious, 30 measured epochs; leader-election proxy, malicious participation and detection ablation | Sec. 5.5.12.2–5.5.12.5; Tables 5.12–5.15; Figures 5.14–5.17; Appendix | Addressed for the security and detection layers |
+| Reviewer 1: controlled ablation, one component disabled at a time, dataset, workload, seeds, network size held constant | Eight configurations (A0–A6, A8), 5 seeds, 50 nodes, 10 malicious, 30 measured epochs; leader-election proxy, malicious participation and detection ablation | Sec. 5.5.12.2–5.5.12.5; Tables 5.12–5.16; Figures 5.14–5.17; Appendix | Addressed for the security and detection layers |
 | Reviewer 1: no numerical gain per component unless a controlled experiment is reported | No component-wise throughput or latency percentage is claimed; the limitation and its reason are stated | Sec. 5.5.12.1 | Addressed (not claimed) |
 | Reviewer 1: results support the integrated framework, not causal percentages per component | Stated in the scope notes and the interpretation section | Sec. 5.5.7, 5.5.9, 5.5.12.1, 5.5.12.9 | Addressed |
 | Reviewer 1 and 2: dynamic difficulty adjustment; fixed versus predicted difficulty | The proposed framework contains no difficulty-adjustment mechanism; difficulty appears only in the PoW baseline; no gain is attributed to it | Sec. 5.5.12.8 | Addressed: feature absent |
 | Reviewer 2: clarify what the RIPE Atlas-based results demonstrate | The reported results are stated to describe the integrated framework under the tested configurations | Sec. 5.5.11 | Addressed |
 | Reviewer 2: F1-score and AUC versus throughput and latency are not interchangeable | Metric taxonomy with the layer, source, supported claim and unsupported claim for each metric | Sec. 5.5.11; Table 5.11 | Addressed |
 | Reviewer 2: comparison with and without sharding | A single-shard variant exists only for the single-shard comparison family; the effect of sharding on throughput, latency or security is not measured | Sec. 5.5.12.1, 5.5.12.3 | Not claimed (stated limitation) |
-| Reviewer 2: comparison with and without reputation-based mitigation | A5 (no mitigation): leader-election proxy identical to the full system in every seed; malicious participation 100 % by construction; honest penalty rate 0 % in all configurations | Sec. 5.5.12.3–5.5.12.4; Tables 5.13, 5.14 | Addressed with stated limitation |
+| Reviewer 2: comparison with and without reputation-based mitigation | A5 (no mitigation): leader-election proxy identical to the full system in every seed; malicious participation 100 % by construction; honest penalty rate 0 % in all configurations | Sec. 5.5.12.3–5.5.12.4; Tables 5.13, 5.15 | Addressed with stated limitation |
 | Reviewer 2: same workload and repeated runs | Same seeds (42–46), workload and network size for every configuration; runs verified deterministic | Sec. 5.5.12.2; Part F | Addressed |
 | Reviewer 2: explain why RIPE Atlas suits the framework | Mapping of five framework requirements to RIPE Atlas properties (distributed probes, ping and HTTP measurements, eight derived features), and the statement that adversarial behaviour is injected | Sec. 5.2.1.5; Table 5.10 | Addressed |
 

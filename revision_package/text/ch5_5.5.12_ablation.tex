@@ -75,12 +75,27 @@ Table~\ref{tab:abl_security} reports the empirical security outcomes, with Holm-
 \end{tabular}
 \end{table}
 
-Figure~\ref{fig:5_14} presents the P1 attack success rates per configuration, and Figure~\ref{fig:5_15} displays the Series P2 attack fraction sweep across $f \in \{0.00, 0.10, 0.30, 0.40, 0.50\}$ (evaluated over 3 independent seeds per level, 15 runs per configuration in total). For each adversarial fraction $f$, theoretical random expectation evaluates to $1 - (1 - f)^k$.
-At $f = 0.00$, theoretical random expectation evaluates to 0.00\% for $k = 6$; configuration A3 ($k = 6$) records 0.00\% $\pm$ 0.00\% (signed difference: 0.00~pp) and configuration A0 ($k = 6$) records 0.00\% $\pm$ 0.00\%. In the single-shard baseline family at $f = 0.00$, theoretical random expectation evaluates to 0.00\% for $k = 1$; configuration A8 ($k = 1$) records 0.00\% $\pm$ 0.00\% (signed difference: 0.00~pp) and configuration A1 ($k = 1$) records 0.00\% $\pm$ 0.00\%.
-At $f = 0.10$, theoretical random expectation evaluates to 46.86\% for $k = 6$; configuration A3 ($k = 6$) records 37.78\% $\pm$ 5.09\% (signed difference: -9.08~pp) and configuration A0 ($k = 6$) records 0.00\% $\pm$ 0.00\%. In the single-shard baseline family at $f = 0.10$, theoretical random expectation evaluates to 10.00\% for $k = 1$; configuration A8 ($k = 1$) records 7.78\% $\pm$ 5.09\% (signed difference: -2.22~pp) and configuration A1 ($k = 1$) records 0.00\% $\pm$ 0.00\%.
-At $f = 0.30$, theoretical random expectation evaluates to 88.24\% for $k = 6$; configuration A3 ($k = 6$) records 83.33\% $\pm$ 3.33\% (signed difference: -4.91~pp) and configuration A0 ($k = 6$) records 2.22\% $\pm$ 1.92\%. In the single-shard baseline family at $f = 0.30$, theoretical random expectation evaluates to 30.00\% for $k = 1$; configuration A8 ($k = 1$) records 32.22\% $\pm$ 5.09\% (signed difference: +2.22~pp) and configuration A1 ($k = 1$) records 1.11\% $\pm$ 1.92\%.
-At $f = 0.40$, theoretical random expectation evaluates to 95.33\% for $k = 6$; configuration A3 ($k = 6$) records 91.11\% $\pm$ 1.92\% (signed difference: -4.22~pp) and configuration A0 ($k = 6$) records 3.33\% $\pm$ 0.00\%. In the single-shard baseline family at $f = 0.40$, theoretical random expectation evaluates to 40.00\% for $k = 1$; configuration A8 ($k = 1$) records 41.11\% $\pm$ 5.09\% (signed difference: +1.11~pp) and configuration A1 ($k = 1$) records 0.00\% $\pm$ 0.00\%.
-At $f = 0.50$, theoretical random expectation evaluates to 98.44\% for $k = 6$; configuration A3 ($k = 6$) records 96.67\% $\pm$ 3.33\% (signed difference: -1.77~pp) and configuration A0 ($k = 6$) records 3.33\% $\pm$ 0.00\%. In the single-shard baseline family at $f = 0.50$, theoretical random expectation evaluates to 50.00\% for $k = 1$; configuration A8 ($k = 1$) records 53.33\% $\pm$ 3.33\% (signed difference: +3.33~pp) and configuration A1 ($k = 1$) records 1.11\% $\pm$ 1.92\%.
+Figure~\ref{fig:5_14} presents the P1 attack success rates per configuration, and Figure~\ref{fig:5_15} displays the Series P2 attack fraction sweep across $f \in \{0.00, 0.10, 0.30, 0.40, 0.50\}$ (evaluated over 3 independent seeds per level, 15 runs per configuration in total).
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Table 5.14: Adversarial Fraction Sweep Attack Success and Expected Values (Series P2)}
+\label{tab:abl_p2_sweep}
+\begin{tabular}{ccccccccc}
+\toprule
+\textbf{$f$} & \textbf{Exp ($k=6$)} & \textbf{A3 Mean $\pm$ SD} & \textbf{A3 $-$ Exp} & \textbf{A0 Mean $\pm$ SD} & \textbf{Exp ($k=1$)} & \textbf{A8 Mean $\pm$ SD} & \textbf{A8 $-$ Exp} & \textbf{A1 Mean $\pm$ SD} \\
+\midrule
+0.00 & 0.00\% & 0.00\% $\pm$ 0.00\% & 0.00 & 0.00\% $\pm$ 0.00\% & 0.00\% & 0.00\% $\pm$ 0.00\% & 0.00 & 0.00\% $\pm$ 0.00\% \\
+0.10 & 46.86\% & 37.78\% $\pm$ 5.09\% & -9.08 & 0.00\% $\pm$ 0.00\% & 10.00\% & 7.78\% $\pm$ 5.09\% & -2.22 & 0.00\% $\pm$ 0.00\% \\
+0.30 & 88.24\% & 83.33\% $\pm$ 3.33\% & -4.90 & 2.22\% $\pm$ 1.92\% & 30.00\% & 32.22\% $\pm$ 5.09\% & +2.22 & 1.11\% $\pm$ 1.92\% \\
+0.40 & 95.33\% & 91.11\% $\pm$ 1.92\% & -4.22 & 3.33\% $\pm$ 0.00\% & 40.00\% & 41.11\% $\pm$ 5.09\% & +1.11 & 0.00\% $\pm$ 0.00\% \\
+0.50 & 98.44\% & 96.67\% $\pm$ 3.33\% & -1.77 & 3.33\% $\pm$ 0.00\% & 50.00\% & 53.33\% $\pm$ 3.33\% & +3.33 & 1.11\% $\pm$ 1.92\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In the P2 sweep the full system (A0) records non-zero values at $f \ge 0.30$ (2.22\% $\pm$ 1.92\% at $f = 0.30$, 3.33\% $\pm$ 0.00\% at $f = 0.40$ and 0.50); A1, the single-shard full system, records 1.11\% $\pm$ 1.92\% at $f = 0.30$, 0.00\% $\pm$ 0.00\% at $f = 0.40$, and 1.11\% $\pm$ 1.92\% at $f = 0.50$.
 
 \subsubsection{Mitigation and Participation Dynamics}
 Table~\ref{tab:abl_participation} and Figure~\ref{fig:5_16} report the node participation and penalty enforcement outcomes across the 30 measured epochs:
@@ -93,7 +108,7 @@ Table~\ref{tab:abl_participation} and Figure~\ref{fig:5_16} report the node part
 \begin{table}[htbp]
 \centering
 \footnotesize
-\caption{Table 5.14: Mitigation and Node Participation Dynamics}
+\caption{Table 5.15: Mitigation and Node Participation Dynamics}
 \label{tab:abl_participation}
 \begin{tabular}{lcccccp{4cm}}
 \toprule
@@ -117,7 +132,7 @@ To evaluate the contribution of individual machine learning components within th
 \begin{table}[htbp]
 \centering
 \footnotesize
-\caption{Table 5.15: Detection Layer Cross-Validation Summary}
+\caption{Table 5.16: Detection Layer Cross-Validation Summary}
 \label{tab:abl_detection_summary}
 \begin{tabular}{lcccc}
 \toprule
@@ -137,7 +152,7 @@ Table~\ref{tab:abl_overhead} reports the measured in-process wall-clock overhead
 \begin{table}[htbp]
 \centering
 \footnotesize
-\caption{Table 5.16: Measured Execution Time Overhead by Pipeline Stage}
+\caption{Table 5.17: Measured Execution Time Overhead by Pipeline Stage}
 \label{tab:abl_overhead}
 \begin{tabular}{lccc}
 \toprule
@@ -161,7 +176,7 @@ Table~\ref{tab:abl_canonical_decomp} provides an observational, non-causal decom
 \begin{table}[htbp]
 \centering
 \footnotesize
-\caption{Table 5.17: Observational Scaling Decomposition (Derived from Table 5.9)}
+\caption{Table 5.18: Observational Scaling Decomposition (Derived from Table 5.9)}
 \label{tab:abl_canonical_decomp}
 \begin{tabular}{ccccccc}
 \toprule

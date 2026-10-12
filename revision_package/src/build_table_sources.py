@@ -49,6 +49,12 @@ def build_mapping():
                 "row_key": "config",
                 "rows": {}
             },
+            "[Table abl_p2_sweep]": {
+                "file": "text/ch5_5.5.12_ablation.md",
+                "source_file": "data/security_p2_summary.csv",
+                "row_key": "f",
+                "rows": {}
+            },
             "[Table abl_participation]": {
                 "file": "text/ch5_5.5.12_ablation.md",
                 "source_file": "data/mitigation_metrics_summary.csv",
@@ -109,6 +115,33 @@ def build_mapping():
             "diff_ci95_hi": {"csv_file": "data/security_ablation_summary.csv", "row": cfg, "col": "diff_ci95_hi", "expected": round(float(r["diff_ci95_hi"]), 2)},
             "paired_t": {"csv_file": "data/security_ablation_summary.csv", "row": cfg, "col": "paired_t", "expected": round(float(r["paired_t"]), 2) if not pd.isna(r["paired_t"]) else None},
             "p_holm": {"csv_file": "data/security_ablation_summary.csv", "row": cfg, "col": "p_holm", "expected": round(float(r["p_holm"]), 5) if not pd.isna(r["p_holm"]) else None}
+        }
+
+    # Populate [Table abl_p2_sweep]
+    p2_df = pd.read_csv(os.path.join(DATA_DIR, "security_p2_summary.csv"))
+    for pct in [0.0, 10.0, 30.0, 40.0, 50.0]:
+        f_val = pct / 100.0
+        exp6 = (1.0 - (1.0 - f_val) ** 6) * 100.0
+        exp1 = f_val * 100.0
+        r_a3 = p2_df[(p2_df["config"] == "A3") & (p2_df["attack_pct"] == pct)].iloc[0]
+        r_a0 = p2_df[(p2_df["config"] == "A0") & (p2_df["attack_pct"] == pct)].iloc[0]
+        r_a8 = p2_df[(p2_df["config"] == "A8") & (p2_df["attack_pct"] == pct)].iloc[0]
+        r_a1 = p2_df[(p2_df["config"] == "A1") & (p2_df["attack_pct"] == pct)].iloc[0]
+        diff3 = r_a3["attack_pct_mean"] - exp6
+        diff8 = r_a8["attack_pct_mean"] - exp1
+        mapping["tables"]["[Table abl_p2_sweep]"]["rows"][f"{f_val:.2f}"] = {
+            "expected_k6": {"csv_file": "data/security_p2_summary.csv", "row": f"f={f_val:.2f}", "col": "1-(1-f)^6", "expected": round(exp6, 2)},
+            "a3_mean": {"csv_file": "data/security_p2_summary.csv", "row": "A3", "col": "attack_pct_mean", "expected": round(float(r_a3["attack_pct_mean"]), 2)},
+            "a3_sd": {"csv_file": "data/security_p2_summary.csv", "row": "A3", "col": "attack_pct_sd", "expected": round(float(r_a3["attack_pct_sd"]), 2)},
+            "a3_minus_exp": {"csv_file": "data/security_p2_summary.csv", "row": "A3", "col": "diff", "expected": round(float(diff3), 2)},
+            "a0_mean": {"csv_file": "data/security_p2_summary.csv", "row": "A0", "col": "attack_pct_mean", "expected": round(float(r_a0["attack_pct_mean"]), 2)},
+            "a0_sd": {"csv_file": "data/security_p2_summary.csv", "row": "A0", "col": "attack_pct_sd", "expected": round(float(r_a0["attack_pct_sd"]), 2)},
+            "expected_k1": {"csv_file": "data/security_p2_summary.csv", "row": f"f={f_val:.2f}", "col": "1-(1-f)^1", "expected": round(exp1, 2)},
+            "a8_mean": {"csv_file": "data/security_p2_summary.csv", "row": "A8", "col": "attack_pct_mean", "expected": round(float(r_a8["attack_pct_mean"]), 2)},
+            "a8_sd": {"csv_file": "data/security_p2_summary.csv", "row": "A8", "col": "attack_pct_sd", "expected": round(float(r_a8["attack_pct_sd"]), 2)},
+            "a8_minus_exp": {"csv_file": "data/security_p2_summary.csv", "row": "A8", "col": "diff", "expected": round(float(diff8), 2)},
+            "a1_mean": {"csv_file": "data/security_p2_summary.csv", "row": "A1", "col": "attack_pct_mean", "expected": round(float(r_a1["attack_pct_mean"]), 2)},
+            "a1_sd": {"csv_file": "data/security_p2_summary.csv", "row": "A1", "col": "attack_pct_sd", "expected": round(float(r_a1["attack_pct_sd"]), 2)}
         }
 
     # Populate [Table abl_participation]

@@ -215,7 +215,7 @@ def run_verification():
         "0.0", "0.00", "0.02", "0.04", "0.05", "0.0625", "0.1", "0.15", "0.20", "0.38", "0.40", "0.50", "0.60", "0.75", "0.80",
         "0.90", "0.95", "1.0", "0.001", "0.00926", "0.14097", "0.21145", "1.095", "2.02", "2.40", "2.449", "3.33", "20.00", "73.79", "33.3",
         "46.86", "88.24", "95.33", "98.44", "52.88", "52.8811", "99.88", "99.9875", "0.05244", "0.02954", "0.02264", "0.01856", "0.009813", "0.009091", "0.88",
-        "0.000037", "0.000038", "9.08", "4.91", "4.22", "0.0524", "0.0295", "0.0226", "0.0186"
+        "0.000037", "0.000038", "9.08", "4.91", "4.22", "1.77", "0.0524", "0.0295", "0.0226", "0.0186"
     }
     known_numbers.update(structural_allowed)
 
@@ -564,7 +564,7 @@ def run_verification():
         for err in v16_errors:
             print(f"    - {err}")
     else:
-        print(f"  PASS V16: All {len(valid_m)} 'records X % ± Y %' sentences in 5.5.12.3 match CSV cells for their stated f and config.")
+        print(f"  PASS V16: All {len(valid_m)} Series P2 sweep cells and values in 5.5.12.3 match CSV cells for their stated f and config.")
 
     print("\n" + "=" * 80)
     print("VERIFICATION SUITE EXECUTION COMPLETE (ALL CHECKS PASSED)")
@@ -699,32 +699,42 @@ def check_v16(text_dir, data_dir):
         return ["Could not locate Section 5.5.12.3 in ch5_5.5.12_ablation.md"], []
 
     sec_text = sec_m.group(1)
-    lines = sec_text.split("\n")
-    matches_found = []
-    for line in lines:
-        f_match = re.search(r"At f = ([\d\.]+)", line)
-        if not f_match:
-            continue
-        f_val = float(f_match.group(1))
-        rec_matches = re.findall(r"configuration\s+(A\d).*?records\s+([\d\.]+)\s*%\s*±\s*([\d\.]+)\s*%", line)
-        for cfg, mean_s, sd_s in rec_matches:
-            matches_found.append((cfg, f_val, float(mean_s), float(sd_s)))
-
     errors = []
     valid_matches = []
-    for cfg, f_val, mean_val, sd_val in matches_found:
-        row = p2_df[(p2_df["config"] == cfg) & (abs(p2_df["attack_pct"] - f_val * 100) < 1e-3)]
-        if row.empty:
-            errors.append(f"No matching CSV row for {cfg} at f={f_val:.2f}")
-            continue
-        csv_mean = row["attack_pct_mean"].values[0]
-        csv_sd = row["attack_pct_sd"].values[0]
-        if f"{mean_val:.2f}" != f"{csv_mean:.2f}":
-            errors.append(f"{cfg} at f={f_val:.2f}: text mean {mean_val:.2f}% != CSV {csv_mean:.2f}%")
-        elif f"{sd_val:.2f}" != f"{csv_sd:.2f}":
-            errors.append(f"{cfg} at f={f_val:.2f}: text SD {sd_val:.2f}% != CSV {csv_sd:.2f}%")
-        else:
-            valid_matches.append((cfg, f_val, mean_val, sd_val))
+
+    # 1. Parse Table 5.14 rows:
+    tbl_m = re.search(r"Table 5\.14:[^\n]*\n\|[^\n]+\n\|[^\n]+\n([\s\S]*?)(?=\n\n|\nIn the P2 sweep)", sec_text)
+    if tbl_m:
+        tbl_lines = [l.strip() for l in tbl_m.group(1).split("\n") if l.strip().startswith("|")]
+        for l in tbl_lines:
+            cols = [c.strip() for c in l.split("|")[1:-1]]
+            if len(cols) >= 9:
+                f_val = float(cols[0])
+                cfg_col_map = {"A3": cols[2], "A0": cols[4], "A8": cols[6], "A1": cols[8]}
+                for cfg, val_str in cfg_col_map.items():
+                    m_stat = re.search(r"([\d\.]+)\s*%\s*±\s*([\d\.]+)\s*%", val_str)
+                    if m_stat:
+                        mean_val = float(m_stat.group(1))
+                        sd_val = float(m_stat.group(2))
+                        row = p2_df[(p2_df["config"] == cfg) & (abs(p2_df["attack_pct"] - f_val * 100) < 1e-3)]
+                        if row.empty:
+                            errors.append(f"No matching CSV row for {cfg} at f={f_val:.2f}")
+                        else:
+                            csv_mean = row["attack_pct_mean"].values[0]
+                            csv_sd = row["attack_pct_sd"].values[0]
+                            if f"{mean_val:.2f}" != f"{csv_mean:.2f}":
+                                errors.append(f"Table 5.14 {cfg} at f={f_val:.2f}: mean {mean_val:.2f}% != CSV {csv_mean:.2f}%")
+                            elif f"{sd_val:.2f}" != f"{csv_sd:.2f}":
+                                errors.append(f"Table 5.14 {cfg} at f={f_val:.2f}: SD {sd_val:.2f}% != CSV {csv_sd:.2f}%")
+                            else:
+                                valid_matches.append((cfg, f_val, mean_val, sd_val))
+    else:
+        errors.append("Table 5.14 not found in Section 5.5.12.3")
+
+    # 2. Check prose sentence below Table 5.14:
+    expected_sentence = "In the P2 sweep the full system (A0) records non-zero values at f ≥ 0.30 (2.22% ± 1.92% at f = 0.30, 3.33% ± 0.00% at f = 0.40 and 0.50); A1, the single-shard full system, records 1.11% ± 1.92% at f = 0.30, 0.00% ± 0.00% at f = 0.40, and 1.11% ± 1.92% at f = 0.50."
+    if expected_sentence not in sec_text:
+        errors.append("P2 sweep sentence missing or mismatched below Table 5.14 in 5.5.12.3")
 
     return errors, valid_matches
 

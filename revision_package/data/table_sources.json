@@ -623,6 +623,383 @@
         }
       }
     },
+    "[Table abl_p2_sweep]": {
+      "file": "text/ch5_5.5.12_ablation.md",
+      "source_file": "data/security_p2_summary.csv",
+      "row_key": "f",
+      "rows": {
+        "0.00": {
+          "expected_k6": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.00",
+            "col": "1-(1-f)^6",
+            "expected": 0.0
+          },
+          "a3_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_mean",
+            "expected": 0.0
+          },
+          "a3_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_sd",
+            "expected": 0.0
+          },
+          "a3_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "diff",
+            "expected": 0.0
+          },
+          "a0_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_mean",
+            "expected": 0.0
+          },
+          "a0_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_sd",
+            "expected": 0.0
+          },
+          "expected_k1": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.00",
+            "col": "1-(1-f)^1",
+            "expected": 0.0
+          },
+          "a8_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_mean",
+            "expected": 0.0
+          },
+          "a8_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_sd",
+            "expected": 0.0
+          },
+          "a8_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "diff",
+            "expected": 0.0
+          },
+          "a1_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_mean",
+            "expected": 0.0
+          },
+          "a1_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_sd",
+            "expected": 0.0
+          }
+        },
+        "0.10": {
+          "expected_k6": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.10",
+            "col": "1-(1-f)^6",
+            "expected": 46.86
+          },
+          "a3_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_mean",
+            "expected": 37.78
+          },
+          "a3_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_sd",
+            "expected": 5.09
+          },
+          "a3_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "diff",
+            "expected": -9.08
+          },
+          "a0_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_mean",
+            "expected": 0.0
+          },
+          "a0_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_sd",
+            "expected": 0.0
+          },
+          "expected_k1": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.10",
+            "col": "1-(1-f)^1",
+            "expected": 10.0
+          },
+          "a8_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_mean",
+            "expected": 7.78
+          },
+          "a8_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_sd",
+            "expected": 5.09
+          },
+          "a8_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "diff",
+            "expected": -2.22
+          },
+          "a1_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_mean",
+            "expected": 0.0
+          },
+          "a1_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_sd",
+            "expected": 0.0
+          }
+        },
+        "0.30": {
+          "expected_k6": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.30",
+            "col": "1-(1-f)^6",
+            "expected": 88.24
+          },
+          "a3_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_mean",
+            "expected": 83.33
+          },
+          "a3_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_sd",
+            "expected": 3.33
+          },
+          "a3_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "diff",
+            "expected": -4.9
+          },
+          "a0_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_mean",
+            "expected": 2.22
+          },
+          "a0_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_sd",
+            "expected": 1.92
+          },
+          "expected_k1": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.30",
+            "col": "1-(1-f)^1",
+            "expected": 30.0
+          },
+          "a8_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_mean",
+            "expected": 32.22
+          },
+          "a8_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_sd",
+            "expected": 5.09
+          },
+          "a8_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "diff",
+            "expected": 2.22
+          },
+          "a1_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_mean",
+            "expected": 1.11
+          },
+          "a1_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_sd",
+            "expected": 1.92
+          }
+        },
+        "0.40": {
+          "expected_k6": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.40",
+            "col": "1-(1-f)^6",
+            "expected": 95.33
+          },
+          "a3_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_mean",
+            "expected": 91.11
+          },
+          "a3_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_sd",
+            "expected": 1.92
+          },
+          "a3_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "diff",
+            "expected": -4.22
+          },
+          "a0_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_mean",
+            "expected": 3.33
+          },
+          "a0_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_sd",
+            "expected": 0.0
+          },
+          "expected_k1": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.40",
+            "col": "1-(1-f)^1",
+            "expected": 40.0
+          },
+          "a8_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_mean",
+            "expected": 41.11
+          },
+          "a8_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_sd",
+            "expected": 5.09
+          },
+          "a8_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "diff",
+            "expected": 1.11
+          },
+          "a1_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_mean",
+            "expected": 0.0
+          },
+          "a1_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_sd",
+            "expected": 0.0
+          }
+        },
+        "0.50": {
+          "expected_k6": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.50",
+            "col": "1-(1-f)^6",
+            "expected": 98.44
+          },
+          "a3_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_mean",
+            "expected": 96.67
+          },
+          "a3_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_sd",
+            "expected": 3.33
+          },
+          "a3_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "diff",
+            "expected": -1.77
+          },
+          "a0_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_mean",
+            "expected": 3.33
+          },
+          "a0_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_sd",
+            "expected": 0.0
+          },
+          "expected_k1": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.50",
+            "col": "1-(1-f)^1",
+            "expected": 50.0
+          },
+          "a8_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_mean",
+            "expected": 53.33
+          },
+          "a8_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_sd",
+            "expected": 3.33
+          },
+          "a8_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "diff",
+            "expected": 3.33
+          },
+          "a1_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_mean",
+            "expected": 1.11
+          },
+          "a1_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_sd",
+            "expected": 1.92
+          }
+        }
+      }
+    },
     "[Table abl_participation]": {
       "file": "text/ch5_5.5.12_ablation.md",
       "source_file": "data/mitigation_metrics_summary.csv",

@@ -78,10 +78,11 @@ def resolve_table_placeholders(text):
         "abl_metric_taxonomy": "Table 5.11",
         "abl_design": "Table 5.12",
         "abl_security": "Table 5.13",
-        "abl_participation": "Table 5.14",
-        "abl_detection_summary": "Table 5.15",
-        "abl_overhead": "Table 5.16",
-        "abl_canonical_decomp": "Table 5.17",
+        "abl_p2_sweep": "Table 5.14",
+        "abl_participation": "Table 5.15",
+        "abl_detection_summary": "Table 5.16",
+        "abl_overhead": "Table 5.17",
+        "abl_canonical_decomp": "Table 5.18",
         "app_det_primary": "Table A.1",
         "app_det_primary_diff": "Table A.2",
         "app_det_hard": "Table A.3",
@@ -121,7 +122,9 @@ def build_markdown_document():
     raw_appendix = resolve_table_placeholders(read_text_file("appendix_detection_ablation.md"))
 
     with open(os.path.join(BASE_DIR, "RESPONSE_TO_REVIEWERS.md"), "r", encoding="utf-8") as f:
-        raw_resp = resolve_table_placeholders(f.read().strip())
+        resp_text = f.read().strip()
+    resp_text = re.sub(r"^#\s*Point-by-Point Response to Reviewer Comments\s*\n+", "", resp_text)
+    raw_resp = resolve_table_placeholders(resp_text)
 
     # Format Part A: Chapter 4
     ch4_text = shift_markdown_headings(raw_ch4, levels_to_shift=1)
@@ -206,12 +209,13 @@ The thesis currently concludes Chapter 4 with Section 4.4.4, and Chapter 5 table
 | `tab:abl_design` | **Table 5.12** | Table | Inside Section 5.5.12.2 | Controlled ablation configuration definitions (A0–A8) |
 | `tab:abl_security` | **Table 5.13** | Table | Inside Section 5.5.12.3 | Malicious leader selection rate results ($f=20\%$) |
 | `fig:abl_p1_attack` | **Figure 5.14** | Figure (F_A11) | Inside Section 5.5.12.3 | Attack success rate per configuration ($k=6, k=1$) |
-| `fig:abl_p2_sweep` | **Figure 5.15** | Figure (F_A5) | Inside Section 5.5.12.3 | Attack success vs adversary ratio ($f \\in [0.10, 0.50]$) |
-| `tab:abl_participation` | **Table 5.14** | Table | Inside Section 5.5.12.4 | Mitigation and node participation dynamics |
+| `fig:abl_p2_sweep` | **Figure 5.15** | Figure (F_A5) | Inside Section 5.5.12.3 | Attack success vs adversary ratio ($f \in [0.10, 0.50]$) |
+| `tab:abl_p2_sweep` | **Table 5.14** | Table | Inside Section 5.5.12.3 | Adversarial fraction sweep attack success and expected values (Series P2) |
+| `tab:abl_participation` | **Table 5.15** | Table | Inside Section 5.5.12.4 | Mitigation and node participation dynamics |
 | `fig:abl_participation` | **Figure 5.16** | Figure (F_A9) | Inside Section 5.5.12.4 | Malicious node participation share (%) |
-| `tab:abl_detection` | **Table 5.15** | Table | Inside Section 5.5.12.5 | Anomaly detection model ablation summary |
-| `tab:abl_overhead` | **Table 5.16** | Table | Inside Section 5.5.12.6 | Measured algorithmic compute overhead |
-| `tab:abl_decomp` | **Table 5.17** | Table | Inside Section 5.5.12.7 | Observational scaling decomposition of Table 5.9 |
+| `tab:abl_detection` | **Table 5.16** | Table | Inside Section 5.5.12.5 | Anomaly detection model ablation summary |
+| `tab:abl_overhead` | **Table 5.17** | Table | Inside Section 5.5.12.6 | Measured algorithmic compute overhead |
+| `tab:abl_decomp` | **Table 5.18** | Table | Inside Section 5.5.12.7 | Observational scaling decomposition of Table 5.9 |
 | `fig:abl_decomp` | **Figure 5.18** | Figure (F_A10) | Inside Section 5.5.12.7 | Proposed TPS/shard and PoW speedup ratio |
 | `scope:5.5.7` | Amendment (a) | Paragraph | Section 5.5.7, following three design components list | PoW baseline whole-system property clarification |
 | `scope:5.5.8` | Amendment (b) | Paragraph | Section 5.5.8, at the very end of the section | Protocol-level comparison caveat |
@@ -232,13 +236,14 @@ The thesis currently concludes Chapter 4 with Section 4.4.4, and Chapter 5 table
 | `tab:abl_metric_taxonomy` | Section 5.5.11 | **Table 5.11** | Metric Taxonomy and Scope of Support |
 | `tab:abl_design` | Section 5.5.12.2 | **Table 5.12** | Controlled Ablation Configuration Definitions |
 | `tab:abl_security` | Section 5.5.12.3 | **Table 5.13** | Security Ablation Results (Malicious Leader Selection Rate, $f=20\%$) |
+| `tab:abl_p2_sweep` | Section 5.5.12.3 | **Table 5.14** | Adversarial Fraction Sweep Attack Success and Expected Values (Series P2) |
 | `fig:abl_p1_attack` | Section 5.5.12.3 | **Figure 5.14** | Security Ablation Attack Success Proxy (P1) |
 | `fig:abl_p2_sweep` | Section 5.5.12.3 | **Figure 5.15** | Attack Success Rate vs. Adversarial Fraction (P2 Sweep) |
-| `tab:abl_participation` | Section 5.5.12.4 | **Table 5.14** | Mitigation and Node Participation Dynamics |
+| `tab:abl_participation` | Section 5.5.12.4 | **Table 5.15** | Mitigation and Node Participation Dynamics |
 | `fig:abl_participation` | Section 5.5.12.4 | **Figure 5.16** | Malicious Node Participation Share (P1) |
-| `tab:abl_detection_summary` | Section 5.5.12.5 | **Table 5.15** | Detection Layer Cross-Validation Summary |
-| `tab:abl_overhead` | Section 5.5.12.6 | **Table 5.16** | Measured Execution Time Overhead by Pipeline Stage |
-| `tab:abl_canonical_decomp` | Section 5.5.12.7 | **Table 5.17** | Observational Scaling Decomposition (Derived from Table 5.9) |
+| `tab:abl_detection_summary` | Section 5.5.12.5 | **Table 5.16** | Detection Layer Cross-Validation Summary |
+| `tab:abl_overhead` | Section 5.5.12.6 | **Table 5.17** | Measured Execution Time Overhead by Pipeline Stage |
+| `tab:abl_canonical_decomp` | Section 5.5.12.7 | **Table 5.18** | Observational Scaling Decomposition (Derived from Table 5.9) |
 | `fig:abl_decomp` | Section 5.5.12.7 | **Figure 5.18** | Observational Scaling Decomposition (Canonical Table 5.9) |
 | `tab:app_det_primary` | Appendix A | **Table A.1** | Detection Layer 5-Fold Cross-Validation Performance on Primary Dataset |
 | `tab:app_det_primary_diff` | Appendix A | **Table A.2** | Paired Per-Fold Differences vs Stacked Ensemble on Primary Dataset |
@@ -353,14 +358,14 @@ python independent_check.py revision_package/text/ch5_5.5.12_ablation.md
 | Requirement | What was done | Where | Status |
 |---|---|---|---|
 | Reviewer 1: clarify how much of the improvement comes from the ML-based consensus versus sharding, difficulty adjustment and other architectural changes | Attribution statements added: results are attributed to the integrated framework under the tested settings; differences against PoW, RepChain and ICN-Rep are described as differences between complete systems | Sec. 4.4.5, 5.5.7, 5.5.8, 5.5.9, 5.5.12.1, 5.6 | Addressed |
-| Reviewer 1: controlled ablation, one component disabled at a time, dataset, workload, seeds, network size held constant | Eight configurations (A0–A6, A8), 5 seeds, 50 nodes, 10 malicious, 30 measured epochs; leader-election proxy, malicious participation and detection ablation | Sec. 5.5.12.2–5.5.12.5; Tables 5.12–5.15; Figures 5.14–5.17; Appendix | Addressed for the security and detection layers |
+| Reviewer 1: controlled ablation, one component disabled at a time, dataset, workload, seeds, network size held constant | Eight configurations (A0–A6, A8), 5 seeds, 50 nodes, 10 malicious, 30 measured epochs; leader-election proxy, malicious participation and detection ablation | Sec. 5.5.12.2–5.5.12.5; Tables 5.12–5.16; Figures 5.14–5.17; Appendix | Addressed for the security and detection layers |
 | Reviewer 1: no numerical gain per component unless a controlled experiment is reported | No component-wise throughput or latency percentage is claimed; the limitation and its reason are stated | Sec. 5.5.12.1 | Addressed (not claimed) |
 | Reviewer 1: results support the integrated framework, not causal percentages per component | Stated in the scope notes and the interpretation section | Sec. 5.5.7, 5.5.9, 5.5.12.1, 5.5.12.9 | Addressed |
 | Reviewer 1 and 2: dynamic difficulty adjustment; fixed versus predicted difficulty | The proposed framework contains no difficulty-adjustment mechanism; difficulty appears only in the PoW baseline; no gain is attributed to it | Sec. 5.5.12.8 | Addressed: feature absent |
 | Reviewer 2: clarify what the RIPE Atlas-based results demonstrate | The reported results are stated to describe the integrated framework under the tested configurations | Sec. 5.5.11 | Addressed |
 | Reviewer 2: F1-score and AUC versus throughput and latency are not interchangeable | Metric taxonomy with the layer, source, supported claim and unsupported claim for each metric | Sec. 5.5.11; Table 5.11 | Addressed |
 | Reviewer 2: comparison with and without sharding | A single-shard variant exists only for the single-shard comparison family; the effect of sharding on throughput, latency or security is not measured | Sec. 5.5.12.1, 5.5.12.3 | Not claimed (stated limitation) |
-| Reviewer 2: comparison with and without reputation-based mitigation | A5 (no mitigation): leader-election proxy identical to the full system in every seed; malicious participation 100 % by construction; honest penalty rate 0 % in all configurations | Sec. 5.5.12.3–5.5.12.4; Tables 5.13, 5.14 | Addressed with stated limitation |
+| Reviewer 2: comparison with and without reputation-based mitigation | A5 (no mitigation): leader-election proxy identical to the full system in every seed; malicious participation 100 % by construction; honest penalty rate 0 % in all configurations | Sec. 5.5.12.3–5.5.12.4; Tables 5.13, 5.15 | Addressed with stated limitation |
 | Reviewer 2: same workload and repeated runs | Same seeds (42–46), workload and network size for every configuration; runs verified deterministic | Sec. 5.5.12.2; Part F | Addressed |
 | Reviewer 2: explain why RIPE Atlas suits the framework | Mapping of five framework requirements to RIPE Atlas properties (distributed probes, ping and HTTP measurements, eight derived features), and the statement that adversarial behaviour is injected | Sec. 5.2.1.5; Table 5.10 | Addressed |
 
@@ -402,7 +407,7 @@ python independent_check.py revision_package/text/ch5_5.5.12_ablation.md
 ## Executive Summary of Changes
 This revision package directly addresses Reviewer Comments 1 and 2 by providing empirical ablations, scope qualifications, architectural clarifications, and verification evidence across seven consolidated parts:
 - **Part A (Chapter 4 Insertions)**: Establishes the whole-system scope of attribution for the Chapter 4 simulation (Section 4.4.5).
-- **Part B (Chapter 5 Additions and Amendments)**: Details RIPE Atlas suitability (Section 5.2.1.5, Table 5.10), metric taxonomy distinguishing detection from system layers (Section 5.5.11, Table 5.11), controlled ablation across eight configurations (Section 5.5.12, Tables 5.12–5.17, Figures 5.14–5.18), and scope qualifications for Sections 5.5.7, 5.5.8, 5.5.9, and 5.6.
+- **Part B (Chapter 5 Additions and Amendments)**: Details RIPE Atlas suitability (Section 5.2.1.5, Table 5.10), metric taxonomy distinguishing detection from system layers (Section 5.5.11, Table 5.11), controlled ablation across eight configurations (Section 5.5.12, Tables 5.12–5.18, Figures 5.14–5.18), and scope qualifications for Sections 5.5.7, 5.5.8, 5.5.9, and 5.6.
 - **Part C (Appendix A)**: Provides offline 5-fold cross-validation of the prototype anomaly detection layer on primary and hard datasets (Tables A.1–A.4, Figure 5.17).
 - **Part D (Point-by-Point Response to Reviewer Comments)**: Itemized point-by-point responses to Reviewer Comments 1 and 2, along with a comprehensive compliance matrix.
 - **Part E (Manuscript Insertion Guide and Label Map)**: Continuous thesis numbering scheme, manuscript anchor locations (Table E.1), and code-to-manuscript label map (Table E.2).
@@ -541,12 +546,46 @@ def post_process_docx(docx_path):
     h1_style = doc.styles['Heading 1']
     h2_style = doc.styles['Heading 2']
     h3_style = doc.styles['Heading 3']
+    normal_style = doc.styles['Normal']
+
+    in_part_d = False
+    paragraphs_to_remove = []
+
+    exact_subsections = {
+        "5.5.12.1": "5.5.12.1 Motivation and Analytical Scope",
+        "5.5.12.2": "5.5.12.2 Experimental Design and Neutral Replacement Logic",
+        "5.5.12.3": "5.5.12.3 Security Layer Attribution",
+        "5.5.12.4": "5.5.12.4 Mitigation and Participation Dynamics",
+        "5.5.12.5": "5.5.12.5 Detection Layer Ablation",
+        "5.5.12.6": "5.5.12.6 Measured Compute Overhead",
+        "5.5.12.7": "5.5.12.7 Observational Decomposition of Canonical Table 5.9",
+        "5.5.12.8": "5.5.12.8 Dynamic Difficulty Adjustment and Adaptive Mechanisms",
+        "5.5.12.9": "5.5.12.9 Interpretation and Scope",
+    }
 
     for p in doc.paragraphs:
         txt = p.text.strip()
         if not txt:
             continue
-        
+
+        if txt.startswith("PART D:"):
+            in_part_d = True
+            p.style = h1_style
+            continue
+        elif txt.startswith("PART E:"):
+            in_part_d = False
+
+        if in_part_d:
+            if txt == "Point-by-Point Response to Reviewer Comments":
+                paragraphs_to_remove.append(p)
+                continue
+            if re.match(r"^Response to Reviewer Comment \d+", txt) or txt == "Compliance Matrix":
+                p.style = h2_style
+                continue
+            if p.style.name.startswith("Heading"):
+                p.style = normal_style
+            continue
+
         # Check if table or figure caption
         if re.match(r"^(?:Table\s+[\dA-Za-z\.]+:|Figure\s+[\dA-Za-z\.]+:|\*Figure\s+[\dA-Za-z\.]+)", txt):
             p.style = caption_style
@@ -563,23 +602,35 @@ def post_process_docx(docx_path):
             txt.startswith("Forward-Reference Sentence") or
             txt.startswith("Chapter 5 Scope and Attribution Clarifications") or
             txt.startswith("Appendix: Detection-Layer Component Ablation") or
-            txt.startswith("Point-by-Point Response to Reviewer Comments") or
             txt.startswith("1. Random Seeds") or
             txt.startswith("2. Git Commit") or
             txt.startswith("3. Execution Commands") or
             txt.startswith("4. Hardware Environment") or
             txt.startswith("5. Core Software")):
             p.style = h2_style
+            if txt.startswith("Section 5.2.1.5"):
+                p.text = "Section 5.2.1.5: Suitability of RIPE Atlas for Validating the Framework"
+            elif txt.startswith("Section 5.5.11"):
+                p.text = "Section 5.5.11: What the Reported Metrics Demonstrate"
+            elif txt.startswith("Section 5.5.12:"):
+                p.text = "Section 5.5.12: Controlled Ablation: Component-Level Attribution"
             continue
 
         # Check if Subsection title (Heading 3)
-        if (re.match(r"^(?:5\.5\.12\.\d+|G\.[1-6]|Response to Reviewer Comment|\(?\w\)?\s*Amendment|Compliance Matrix|1\.\s+Prototype Feature)", txt)):
+        if (re.match(r"^(?:5\.5\.12\.\d+|G\.[1-6]|\(?\w\)?\s*Amendment|1\.\s+Prototype Feature)", txt)):
             p.style = h3_style
+            for prefix, exact_title in exact_subsections.items():
+                if txt.startswith(prefix):
+                    p.text = exact_title
+                    break
             continue
 
         # If any paragraph still has Heading 4, remap it to Heading 3
         if p.style.name == "Heading 4":
             p.style = h3_style
+
+    for p in paragraphs_to_remove:
+        p._element.getparent().remove(p._element)
 
     doc.save(docx_path)
     print(f"[OK] Post-processed {docx_path} with margins, table styling, 6.0 in images, and heading levels.")

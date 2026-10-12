@@ -393,6 +393,36 @@ On the hard dataset, the paired F1 confidence interval between Stacked Ensemble 
     decomp_table_md = "\n".join(decomp_rows_md)
     decomp_table_tex = "\n".join(decomp_rows_tex)
 
+    # Build Table 5.14: Adversarial Fraction Sweep Attack Success and Expected Values (Series P2)
+    p2_df = pd.read_csv(os.path.join(DATA_DIR, "security_p2_summary.csv"))
+    p2_rows_md = []
+    p2_rows_tex = []
+    levels = [0.0, 10.0, 30.0, 40.0, 50.0]
+    for pct in levels:
+        f_val = pct / 100.0
+        exp6 = (1.0 - (1.0 - f_val) ** 6) * 100.0
+        exp1 = f_val * 100.0
+        r_a3 = p2_df[(p2_df["config"] == "A3") & (p2_df["attack_pct"] == pct)].iloc[0]
+        r_a0 = p2_df[(p2_df["config"] == "A0") & (p2_df["attack_pct"] == pct)].iloc[0]
+        r_a8 = p2_df[(p2_df["config"] == "A8") & (p2_df["attack_pct"] == pct)].iloc[0]
+        r_a1 = p2_df[(p2_df["config"] == "A1") & (p2_df["attack_pct"] == pct)].iloc[0]
+        diff3 = r_a3["attack_pct_mean"] - exp6
+        diff8 = r_a8["attack_pct_mean"] - exp1
+        diff3_str = f"{diff3:+.2f}" if abs(diff3) >= 0.005 else "0.00"
+        diff8_str = f"{diff8:+.2f}" if abs(diff8) >= 0.005 else "0.00"
+        p2_rows_md.append(
+            f"| {f_val:.2f} | {exp6:.2f}% | {r_a3['attack_pct_mean']:.2f}% ± {r_a3['attack_pct_sd']:.2f}% | {diff3_str} | "
+            f"{r_a0['attack_pct_mean']:.2f}% ± {r_a0['attack_pct_sd']:.2f}% | {exp1:.2f}% | {r_a8['attack_pct_mean']:.2f}% ± {r_a8['attack_pct_sd']:.2f}% | "
+            f"{diff8_str} | {r_a1['attack_pct_mean']:.2f}% ± {r_a1['attack_pct_sd']:.2f}% |"
+        )
+        p2_rows_tex.append(
+            f"{f_val:.2f} & {exp6:.2f}\\% & {r_a3['attack_pct_mean']:.2f}\\% $\\pm$ {r_a3['attack_pct_sd']:.2f}\\% & {diff3_str} & "
+            f"{r_a0['attack_pct_mean']:.2f}\\% $\\pm$ {r_a0['attack_pct_sd']:.2f}\\% & {exp1:.2f}\\% & {r_a8['attack_pct_mean']:.2f}\\% $\\pm$ {r_a8['attack_pct_sd']:.2f}\\% & "
+            f"{diff8_str} & {r_a1['attack_pct_mean']:.2f}\\% $\\pm$ {r_a1['attack_pct_sd']:.2f}\\% \\\\"
+        )
+    p2_table_md = "\n".join(p2_rows_md)
+    p2_table_tex = "\n".join(p2_rows_tex)
+
     md_5_12 = f"""# Section 5.5.12: Controlled Ablation: Component-Level Attribution
 
 ### 5.5.12.1 Motivation and Analytical Scope
@@ -447,20 +477,22 @@ Table 5.13 reports the empirical security outcomes, with Holm-Bonferroni step-do
 | **A6** | 6 | {sec_sum.loc['A6']['mean_attack_pct']:.2f}% ± {sec_sum.loc['A6']['sd_attack_pct']:.2f}% | [{sec_sum.loc['A6']['ci95_lo']:.2f}%, {sec_sum.loc['A6']['ci95_hi']:.2f}%] | {sec_sum.loc['A6']['mal_leader_epochs_mean']:.1f} | {sec_sum.loc['A6']['diff_vs_a0']:+.2f} | [{sec_sum.loc['A6']['diff_ci95_lo']:+.2f}%, {sec_sum.loc['A6']['diff_ci95_hi']:+.2f}%] | {fmt_cell(sec_sum.loc['A6']['paired_t'])} | {fmt_cell(sec_sum.loc['A6']['p_holm'], '{:.5f}')} | no detectable effect at this sample size |
 | **A8** | 1 | {sec_sum.loc['A8']['mean_attack_pct']:.2f}% ± {sec_sum.loc['A8']['sd_attack_pct']:.2f}% | [{sec_sum.loc['A8']['ci95_lo']:.2f}%, {sec_sum.loc['A8']['ci95_hi']:.2f}%] | {sec_sum.loc['A8']['mal_leader_epochs_mean']:.1f} | {sec_sum.loc['A8']['diff_vs_a0']:+.2f} | [{sec_sum.loc['A8']['diff_ci95_lo']:+.2f}%, {sec_sum.loc['A8']['diff_ci95_hi']:+.2f}%] | {fmt_cell(sec_sum.loc['A8']['paired_t'])} | {fmt_cell(sec_sum.loc['A8']['p_holm'], '{:.5f}')} | measurable vs A1 |
 
-Figure 5.14 presents the P1 attack success rates per configuration, and Figure 5.15 displays the Series P2 attack fraction sweep across f in {{0.00, 0.10, 0.30, 0.40, 0.50}} (evaluated over 3 independent seeds per level, 15 runs per configuration in total). For each adversarial fraction f, theoretical random expectation evaluates to 1 − (1 − f)^k.
-At f = 0.00, theoretical random expectation evaluates to 0.00 % for k = 6; configuration A3 (k = 6) records 0.00 % ± 0.00 % (signed difference: 0.00 pp) and configuration A0 (k = 6) records 0.00 % ± 0.00 %. In the single-shard baseline family at f = 0.00, theoretical random expectation evaluates to 0.00 % for k = 1; configuration A8 (k = 1) records 0.00 % ± 0.00 % (signed difference: 0.00 pp) and configuration A1 (k = 1) records 0.00 % ± 0.00 %.
-At f = 0.10, theoretical random expectation evaluates to 46.86 % for k = 6; configuration A3 (k = 6) records 37.78 % ± 5.09 % (signed difference: -9.08 pp) and configuration A0 (k = 6) records 0.00 % ± 0.00 %. In the single-shard baseline family at f = 0.10, theoretical random expectation evaluates to 10.00 % for k = 1; configuration A8 (k = 1) records 7.78 % ± 5.09 % (signed difference: -2.22 pp) and configuration A1 (k = 1) records 0.00 % ± 0.00 %.
-At f = 0.30, theoretical random expectation evaluates to 88.24 % for k = 6; configuration A3 (k = 6) records 83.33 % ± 3.33 % (signed difference: -4.91 pp) and configuration A0 (k = 6) records 2.22 % ± 1.92 %. In the single-shard baseline family at f = 0.30, theoretical random expectation evaluates to 30.00 % for k = 1; configuration A8 (k = 1) records 32.22 % ± 5.09 % (signed difference: +2.22 pp) and configuration A1 (k = 1) records 1.11 % ± 1.92 %.
-At f = 0.40, theoretical random expectation evaluates to 95.33 % for k = 6; configuration A3 (k = 6) records 91.11 % ± 1.92 % (signed difference: -4.22 pp) and configuration A0 (k = 6) records 3.33 % ± 0.00 %. In the single-shard baseline family at f = 0.40, theoretical random expectation evaluates to 40.00 % for k = 1; configuration A8 (k = 1) records 41.11 % ± 5.09 % (signed difference: +1.11 pp) and configuration A1 (k = 1) records 0.00 % ± 0.00 %.
-At f = 0.50, theoretical random expectation evaluates to 98.44 % for k = 6; configuration A3 (k = 6) records 96.67 % ± 3.33 % (signed difference: -1.77 pp) and configuration A0 (k = 6) records 3.33 % ± 0.00 %. In the single-shard baseline family at f = 0.50, theoretical random expectation evaluates to 50.00 % for k = 1; configuration A8 (k = 1) records 53.33 % ± 3.33 % (signed difference: +3.33 pp) and configuration A1 (k = 1) records 1.11 % ± 1.92 %.
+Figure 5.14 presents the P1 attack success rates per configuration, and Figure 5.15 displays the Series P2 attack fraction sweep across f in {{0.00, 0.10, 0.30, 0.40, 0.50}} (evaluated over 3 independent seeds per level, 15 runs per configuration in total).
+
+### [Table abl_p2_sweep]: Table 5.14: Adversarial Fraction Sweep Attack Success and Expected Values (Series P2)
+| $f$ | Expected ($k=6$) | A3 Mean ± SD | A3 minus Expected (pp) | A0 Mean ± SD | Expected ($k=1$) | A8 Mean ± SD | A8 minus Expected (pp) | A1 Mean ± SD |
+|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+{p2_table_md}
+
+In the P2 sweep the full system (A0) records non-zero values at f ≥ 0.30 (2.22% ± 1.92% at f = 0.30, 3.33% ± 0.00% at f = 0.40 and 0.50); A1, the single-shard full system, records 1.11% ± 1.92% at f = 0.30, 0.00% ± 0.00% at f = 0.40, and 1.11% ± 1.92% at f = 0.50.
 
 ### 5.5.12.4 Mitigation and Participation Dynamics
-Table 5.14 and Figure 5.16 report the node participation and penalty enforcement outcomes across the 30 measured epochs:
+Table 5.15 and Figure 5.16 report the node participation and penalty enforcement outcomes across the 30 measured epochs:
 1. **Malicious participation share**: the proportion of malicious node-epochs receiving ALLOW or WARN actions rather than penalties. The denominator is the total number of malicious node-epochs across the 30 measured epochs (10 malicious nodes × 30 epochs = 300 malicious node-epochs per seed; 1,500 total across all 5 seeds). Sleeper agents count 3 nodes per seed (int(10 * 0.3) = 3 sleeper nodes). Before sleeper activation (activation epochs drawn per seed from {{3, 4, 5}}: epoch 5 in seed 42, 4 in seeds 43 and 44, 3 in seeds 45 and 46), sleeper agents behave honestly and receive ALLOW actions; dormant sleeper node-epochs count 6 in seed 42, 3 in seeds 43 and 44, and 0 in seeds 45 and 46 (mean 2.40 per seed). Across all 30 epochs, malicious participation share under A0 is 2.80% ± 0.84%. If restricted to post-activation epochs, the malicious participation share is 2.02% ± 0.02%. For A4, A5, and A8, the malicious participation share is 100 % by construction: with ML scoring or mitigation disabled the harness assigns ALLOW to every node, so this result follows from the definition and is not an empirical finding. Paired $t$ and $p$ values are not reported for these rows.
 2. **Honest penalty rate**: honest_penalty_rate was 0 % in all configurations across all seeds.
 3. **Time to first penalty (quarantine or slash)**: Time-to-first-penalty (quarantine or slash) is determined by the EWMA update rule (alpha = 0.3) and the penalty threshold, so zero variance is expected and is not an empirical finding. Without exponential smoothing (A6, alpha = 1.0), time to first penalty (quarantine or slash) is 0.0 ± 0.0 epochs across all seeds (malicious sleeper nodes receive slashing penalties in the sleeper activation epoch, where the logged raw reputation value is 0.0000), representing a consistent difference of -2.0 epochs relative to A0 (2.0 ± 0.0 epochs, where sleeper nodes receive quarantine penalties after 2 epochs of smoothing with alpha = 0.3); paired t is undefined because differences have zero variance; sign test p = 0.0625, which cannot reach 0.05 at n = 5 seeds. Because honest_penalty_rate was 0 % in all configurations, this harness cannot measure the stability benefit that EWMA smoothing is designed to provide.
 
-### [Table abl_participation]: Table 5.14: Mitigation and Node Participation Dynamics
+### [Table abl_participation]: Table 5.15: Mitigation and Node Participation Dynamics
 | Config ID | Description | Malicious Participation Share (%) [Mean ± SD] | 95% CI (%) | Difference vs Ref (pp) | $p$-value (Holm) | Honest Penalty Rate (%) | Time to First Penalty (Quarantine or Slash) [Epochs] | Classification |
 |---|---|:---:|:---:|:---:|:---:|:---:|:---:|---|
 | **A0** (Reference) | Full system | {mit_df.loc['A0']['mal_participation_mean']:.2f}% ± {mit_df.loc['A0']['mal_participation_sd']:.2f}% | [{mit_df.loc['A0']['mal_participation_ci_lo']:.2f}%, {mit_df.loc['A0']['mal_participation_ci_hi']:.2f}%] | — | — | 0.00% | 2.0 ± 0.0 | reference |
@@ -473,9 +505,9 @@ Table 5.14 and Figure 5.16 report the node participation and penalty enforcement
 | **A8** | Baseline (No ML, No Mitigation) | {mit_df.loc['A8']['mal_participation_mean']:.2f}% ± {mit_df.loc['A8']['mal_participation_sd']:.2f}% | [{mit_df.loc['A8']['mal_participation_ci_lo']:.2f}%, {mit_df.loc['A8']['mal_participation_ci_hi']:.2f}%] | +97.20 | — | 0.00% | Censored | 100 % by construction: with ML scoring and mitigation disabled the harness assigns ALLOW to every node, so this result follows from the definition and is not an empirical finding. |
 
 ### 5.5.12.5 Detection Layer Ablation
-To evaluate the contribution of individual machine learning components within the anomaly detection pipeline, 5-fold cross-validation ablations were conducted on the 8,000 samples of the primary prototype dataset across its 13 behavioural features: accuracy, false_positive_rate, false_negative_rate, avg_rt_error, max_rt_error, peer_agreement_rate, historical_accuracy, accuracy_std_dev, report_consistency, sudden_change_score, ssl_accuracy, uptime_deviation, rt_consistency. A secondary evaluation on an adversarial hard benchmark of 4,500 samples was also performed. The full methodology, performance metrics, and paired fold-difference analyses are detailed in Appendix Section A, with summary comparisons shown in Figure 5.17 and Table 5.15. These 13 behavioural features are those of the implemented prototype and differ from the eight RIPE-derived features of Section 5.2.1.4 used for Table 5.8; the detection ablation therefore compares model variants on the prototype's feature set and is not a re-evaluation of the reported pipeline.
+To evaluate the contribution of individual machine learning components within the anomaly detection pipeline, 5-fold cross-validation ablations were conducted on the 8,000 samples of the primary prototype dataset across its 13 behavioural features: accuracy, false_positive_rate, false_negative_rate, avg_rt_error, max_rt_error, peer_agreement_rate, historical_accuracy, accuracy_std_dev, report_consistency, sudden_change_score, ssl_accuracy, uptime_deviation, rt_consistency. A secondary evaluation on an adversarial hard benchmark of 4,500 samples was also performed. The full methodology, performance metrics, and paired fold-difference analyses are detailed in Appendix Section A, with summary comparisons shown in Figure 5.17 and Table 5.16. These 13 behavioural features are those of the implemented prototype and differ from the eight RIPE-derived features of Section 5.2.1.4 used for Table 5.8; the detection ablation therefore compares model variants on the prototype's feature set and is not a re-evaluation of the reported pipeline.
 
-### [Table abl_detection_summary]: Table 5.15: Detection Layer Cross-Validation Summary
+### [Table abl_detection_summary]: Table 5.16: Detection Layer Cross-Validation Summary
 | Detector Model | Primary F1 (%) [Mean ± SD] | Primary ROC-AUC | Hard F1 (%) [Mean ± SD] | Hard ROC-AUC |
 |---|:---:|:---:|:---:|:---:|
 | Isolation Forest (IF alone) | 97.33 ± 0.56 | 0.9989 ± 0.0004 | 70.78 ± 1.28 | 0.9810 ± 0.0037 |
@@ -484,9 +516,9 @@ To evaluate the contribution of individual machine learning components within th
 | Stacked Ensemble (Full) | 99.85 ± 0.16 | 0.9982 ± 0.0033 | 98.83 ± 0.33 | 0.9974 ± 0.0022 |
 
 ### 5.5.12.6 Measured Compute Overhead
-Table 5.16 reports the measured in-process wall-clock overhead across components evaluated in this harness, timed using `time.perf_counter()` around the real Python function executions (30 measured epochs per run, 5 seeds, 50 nodes). Values are reported to 4 significant digits with 95% confidence intervals. The total measured in-process compute time across all five subroutines averages {total_compute_ms:.4g} ms per epoch across the 50-node network. The "Share of Measured Compute" represents the exact component execution time divided by the sum of the five listed means ({total_compute_ms:.4g} ms).
+Table 5.17 reports the measured in-process wall-clock overhead across components evaluated in this harness, timed using `time.perf_counter()` around the real Python function executions (30 measured epochs per run, 5 seeds, 50 nodes). Values are reported to 4 significant digits with 95% confidence intervals. The total measured in-process compute time across all five subroutines averages {total_compute_ms:.4g} ms per epoch across the 50-node network. The "Share of Measured Compute" represents the exact component execution time divided by the sum of the five listed means ({total_compute_ms:.4g} ms).
 
-### [Table abl_overhead]: Table 5.16: Measured Execution Time Overhead by Pipeline Stage
+### [Table abl_overhead]: Table 5.17: Measured Execution Time Overhead by Pipeline Stage
 | Consensus Pipeline Stage | Mean Execution Time (ms) | 95% CI (ms) | Share of Measured Compute (%) |
 |---|:---:|:---:|:---:|
 | ML Scoring | {t_ml:.4g} | [{time_df.loc['ML Scoring', 'time_ci95_lo']:.4g}, {time_df.loc['ML Scoring', 'time_ci95_hi']:.4g}] | {pct_ml:.4g}% |
@@ -499,9 +531,9 @@ Measured in-process wall-clock overhead in this harness (30 measured epochs per 
 Shares are computed as component_mean / sum of the five listed means (sum = {total_compute_ms:.4g} ms): ML Scoring {pct_ml:.2f}%, Shard Assignment {pct_assign:.4f}%, Leader Election {pct_ldr:.4f}%, Mitigation Evaluation {pct_mit:.4f}%, EWMA Smoothing {pct_ewma:.4f}%.
 
 ### 5.5.12.7 Observational Decomposition of Canonical Table 5.9
-Table 5.17 provides an observational, non-causal decomposition of headline Table 5.9, reporting proposed throughput per shard, the ratio of proposed throughput to Proof-of-Work, and consensus latency reduction relative to PoW across all 20 network scales evaluated in the canonical benchmark (illustrated in Figure 5.18).
+Table 5.18 provides an observational, non-causal decomposition of headline Table 5.9, reporting proposed throughput per shard, the ratio of proposed throughput to Proof-of-Work, and consensus latency reduction relative to PoW across all 20 network scales evaluated in the canonical benchmark (illustrated in Figure 5.18).
 
-### [Table abl_canonical_decomp]: Table 5.17: Observational Scaling Decomposition (Derived from Table 5.9)
+### [Table abl_canonical_decomp]: Table 5.18: Observational Scaling Decomposition (Derived from Table 5.9)
 | Network Size ($N$) | Shards ($k$) | Proposed TPS | PoW TPS | Proposed TPS / Shard | Proposed-to-PoW TPS Ratio | Latency reduction (%) |
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 {decomp_table_md}
@@ -600,12 +632,23 @@ Table~\\ref{{tab:abl_security}} reports the empirical security outcomes, with Ho
 \\end{{tabular}}
 \\end{{table}}
 
-Figure~\\ref{{fig:5_14}} presents the P1 attack success rates per configuration, and Figure~\\ref{{fig:5_15}} displays the Series P2 attack fraction sweep across $f \\in \\{{0.00, 0.10, 0.30, 0.40, 0.50\\}}$ (evaluated over 3 independent seeds per level, 15 runs per configuration in total). For each adversarial fraction $f$, theoretical random expectation evaluates to $1 - (1 - f)^k$.
-At $f = 0.00$, theoretical random expectation evaluates to 0.00\\% for $k = 6$; configuration A3 ($k = 6$) records 0.00\\% $\\pm$ 0.00\\% (signed difference: 0.00~pp) and configuration A0 ($k = 6$) records 0.00\\% $\\pm$ 0.00\\%. In the single-shard baseline family at $f = 0.00$, theoretical random expectation evaluates to 0.00\\% for $k = 1$; configuration A8 ($k = 1$) records 0.00\\% $\\pm$ 0.00\\% (signed difference: 0.00~pp) and configuration A1 ($k = 1$) records 0.00\\% $\\pm$ 0.00\\%.
-At $f = 0.10$, theoretical random expectation evaluates to 46.86\\% for $k = 6$; configuration A3 ($k = 6$) records 37.78\\% $\\pm$ 5.09\\% (signed difference: -9.08~pp) and configuration A0 ($k = 6$) records 0.00\\% $\\pm$ 0.00\\%. In the single-shard baseline family at $f = 0.10$, theoretical random expectation evaluates to 10.00\\% for $k = 1$; configuration A8 ($k = 1$) records 7.78\\% $\\pm$ 5.09\\% (signed difference: -2.22~pp) and configuration A1 ($k = 1$) records 0.00\\% $\\pm$ 0.00\\%.
-At $f = 0.30$, theoretical random expectation evaluates to 88.24\\% for $k = 6$; configuration A3 ($k = 6$) records 83.33\\% $\\pm$ 3.33\\% (signed difference: -4.91~pp) and configuration A0 ($k = 6$) records 2.22\\% $\\pm$ 1.92\\%. In the single-shard baseline family at $f = 0.30$, theoretical random expectation evaluates to 30.00\\% for $k = 1$; configuration A8 ($k = 1$) records 32.22\\% $\\pm$ 5.09\\% (signed difference: +2.22~pp) and configuration A1 ($k = 1$) records 1.11\\% $\\pm$ 1.92\\%.
-At $f = 0.40$, theoretical random expectation evaluates to 95.33\\% for $k = 6$; configuration A3 ($k = 6$) records 91.11\\% $\\pm$ 1.92\\% (signed difference: -4.22~pp) and configuration A0 ($k = 6$) records 3.33\\% $\\pm$ 0.00\\%. In the single-shard baseline family at $f = 0.40$, theoretical random expectation evaluates to 40.00\\% for $k = 1$; configuration A8 ($k = 1$) records 41.11\\% $\\pm$ 5.09\\% (signed difference: +1.11~pp) and configuration A1 ($k = 1$) records 0.00\\% $\\pm$ 0.00\\%.
-At $f = 0.50$, theoretical random expectation evaluates to 98.44\\% for $k = 6$; configuration A3 ($k = 6$) records 96.67\\% $\\pm$ 3.33\\% (signed difference: -1.77~pp) and configuration A0 ($k = 6$) records 3.33\\% $\\pm$ 0.00\\%. In the single-shard baseline family at $f = 0.50$, theoretical random expectation evaluates to 50.00\\% for $k = 1$; configuration A8 ($k = 1$) records 53.33\\% $\\pm$ 3.33\\% (signed difference: +3.33~pp) and configuration A1 ($k = 1$) records 1.11\\% $\\pm$ 1.92\\%.
+Figure~\\ref{{fig:5_14}} presents the P1 attack success rates per configuration, and Figure~\\ref{{fig:5_15}} displays the Series P2 attack fraction sweep across $f \\in \\{{0.00, 0.10, 0.30, 0.40, 0.50\\}}$ (evaluated over 3 independent seeds per level, 15 runs per configuration in total).
+
+\\begin{{table}}[htbp]
+\\centering
+\\footnotesize
+\\caption{{Table 5.14: Adversarial Fraction Sweep Attack Success and Expected Values (Series P2)}}
+\\label{{tab:abl_p2_sweep}}
+\\begin{{tabular}}{{ccccccccc}}
+\\toprule
+\\textbf{{$f$}} & \\textbf{{Exp ($k=6$)}} & \\textbf{{A3 Mean $\\pm$ SD}} & \\textbf{{A3 $-$ Exp}} & \\textbf{{A0 Mean $\\pm$ SD}} & \\textbf{{Exp ($k=1$)}} & \\textbf{{A8 Mean $\\pm$ SD}} & \\textbf{{A8 $-$ Exp}} & \\textbf{{A1 Mean $\\pm$ SD}} \\\\
+\\midrule
+{p2_table_tex}
+\\bottomrule
+\\end{{tabular}}
+\\end{{table}}
+
+In the P2 sweep the full system (A0) records non-zero values at $f \\ge 0.30$ (2.22\\% $\\pm$ 1.92\\% at $f = 0.30$, 3.33\\% $\\pm$ 0.00\\% at $f = 0.40$ and 0.50); A1, the single-shard full system, records 1.11\\% $\\pm$ 1.92\\% at $f = 0.30$, 0.00\\% $\\pm$ 0.00\\% at $f = 0.40$, and 1.11\\% $\\pm$ 1.92\\% at $f = 0.50$.
 
 \\subsubsection{{Mitigation and Participation Dynamics}}
 Table~\\ref{{tab:abl_participation}} and Figure~\\ref{{fig:5_16}} report the node participation and penalty enforcement outcomes across the 30 measured epochs:
@@ -618,7 +661,7 @@ Table~\\ref{{tab:abl_participation}} and Figure~\\ref{{fig:5_16}} report the nod
 \\begin{{table}}[htbp]
 \\centering
 \\footnotesize
-\\caption{{Table 5.14: Mitigation and Node Participation Dynamics}}
+\\caption{{Table 5.15: Mitigation and Node Participation Dynamics}}
 \\label{{tab:abl_participation}}
 \\begin{{tabular}}{{lcccccp{{4cm}}}}
 \\toprule
@@ -642,7 +685,7 @@ To evaluate the contribution of individual machine learning components within th
 \\begin{{table}}[htbp]
 \\centering
 \\footnotesize
-\\caption{{Table 5.15: Detection Layer Cross-Validation Summary}}
+\\caption{{Table 5.16: Detection Layer Cross-Validation Summary}}
 \\label{{tab:abl_detection_summary}}
 \\begin{{tabular}}{{lcccc}}
 \\toprule
@@ -662,7 +705,7 @@ Table~\\ref{{tab:abl_overhead}} reports the measured in-process wall-clock overh
 \\begin{{table}}[htbp]
 \\centering
 \\footnotesize
-\\caption{{Table 5.16: Measured Execution Time Overhead by Pipeline Stage}}
+\\caption{{Table 5.17: Measured Execution Time Overhead by Pipeline Stage}}
 \\label{{tab:abl_overhead}}
 \\begin{{tabular}}{{lccc}}
 \\toprule
@@ -686,7 +729,7 @@ Table~\\ref{{tab:abl_canonical_decomp}} provides an observational, non-causal de
 \\begin{{table}}[htbp]
 \\centering
 \\footnotesize
-\\caption{{Table 5.17: Observational Scaling Decomposition (Derived from Table 5.9)}}
+\\caption{{Table 5.18: Observational Scaling Decomposition (Derived from Table 5.9)}}
 \\label{{tab:abl_canonical_decomp}}
 \\begin{{tabular}}{{ccccccc}}
 \\toprule
