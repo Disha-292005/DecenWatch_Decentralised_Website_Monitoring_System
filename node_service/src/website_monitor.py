@@ -314,6 +314,24 @@ class WebsiteMonitor:
 
             logger.info(f"Monitoring completed for {url}: {results['status']} (mode: {role})")
             
+            # Canonical synchronization: set response_ms, status_code, and is_reachable ONCE from final values
+            is_failure = (
+                results['status'] == 'error' or
+                results.get('http_status') == 0 or
+                results.get('http_status') is None or
+                results.get('http_status') >= 400 or
+                results.get('response_time_ms') is None or
+                results.get('response_time_ms') < 0
+            )
+            
+            results['is_reachable'] = not is_failure
+            results['status_code'] = int(results['http_status']) if results.get('http_status') is not None else 0
+            if is_failure:
+                results['response_ms'] = -1.0
+                results['response_time_ms'] = -1.0
+            else:
+                results['response_ms'] = float(results['response_time_ms'])
+
             # Return dict (not MonitoringReport dataclass)
             return results
             
@@ -324,14 +342,18 @@ class WebsiteMonitor:
                 'url': url,
                 'timestamp': datetime.now().isoformat(),
                 'status': 'error',
+                'status_code': 0,
                 'http_status': 0,
-                'response_time_ms': -1,
+                'is_reachable': False,
+                'response_ms': -1.0,
+                'response_time_ms': -1.0,
                 'ssl_valid': False,
                 'dns_resolution_time_ms': None,
                 'content': '',
                 'content_hash': '',
                 'total_time_ms': (time.time() - start_time) * 1000,
-                'error': str(e)
+                'error': str(e),
+                'node_mode': role
             }
 
     def set_node_mode(self, mode: str):

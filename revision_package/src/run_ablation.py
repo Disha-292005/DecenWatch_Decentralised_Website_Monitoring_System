@@ -63,7 +63,8 @@ def run_ch5_trial(
     attack_pct: float = 20.0,
     seed: int = 42,
     epochs_total: int = 5,
-    warmup_epochs: int = 1
+    warmup_epochs: int = 1,
+    sharding_mode: Optional[str] = None
 ) -> Dict:
     """Executes a single controlled Chapter 5 ablation trial with isolated configuration flags."""
     if config_id == "A7":
@@ -71,6 +72,12 @@ def run_ch5_trial(
             "status": "NOT RUNNABLE",
             "notes": "C-DYN: NOT IMPLEMENTED. Dynamic difficulty adjustment is not present in the proposed framework."
         }
+
+    is_round_robin = (
+        config_id == "R"
+        or sharding_mode == "round_robin"
+        or os.environ.get("SHARDING_MODE", "").lower() in ("round_robin", "roundrobin")
+    )
 
     # Set up random seeds
     random.seed(seed)
@@ -129,6 +136,10 @@ def run_ch5_trial(
             rng_epoch.shuffle(shuffled)
             for idx, nid in enumerate(shuffled):
                 shards[idx % k_shards].append(nid)
+        elif is_round_robin:
+            # Deterministic round-robin: node i goes to shard (i mod k)
+            for idx, nid in enumerate(node_ids):
+                shards[idx % k_shards].append(nid)
         else:
             # Standard reputation-ranked interleaved round-robin
             sorted_nodes = sorted(reputations.items(), key=lambda x: (-x[1], x[0]))
@@ -142,7 +153,10 @@ def run_ch5_trial(
         for sid, members in shards.items():
             if not members:
                 continue
-            if config_id in ("A3", "A8", "L0", "L1"):
+            if is_round_robin:
+                # Deterministic round-robin rotation across shard members per epoch
+                leaders[sid] = members[(epoch - 1) % len(members)]
+            elif config_id in ("A3", "A8", "L0", "L1"):
                 # Uniform random selection
                 leaders[sid] = rng_epoch.choice(members)
             else:
@@ -199,98 +213,104 @@ def run_ch5_trial(
         # ---------------------------------------------------------
         # 4. Feature Extraction & ML Scoring
         # ---------------------------------------------------------
-        t_stage_feat = time.time()
-        # Per-node summary features from this epoch
-        node_features = {}
-        for nid in node_ids:
-            # Gather reports by this node
-            node_reps = [r for sid in reports_per_shard for r in reports_per_shard[sid] if r["node_id"] == nid]
-            if not node_reps:
-                continue
-            lats = [r["response_ms"] for r in node_reps]
-            fails = [1.0 if not r["is_reachable"] else 0.0 for r in node_reps]
-
-            avg_lat = float(np.mean(lats))
-            lat_var = float(np.var(lats)) if len(lats) > 1 else 100.0
-            std_lat = float(np.std(lats)) if len(lats) > 1 else 10.0
-            p95_lat = float(np.percentile(lats, 95)) if len(lats) > 1 else avg_lat * 1.1
-            max_lat = float(np.max(lats))
-            fail_rate = float(np.mean(fails))
-
-            # 13 features matching model input
-            peer_agree = 0.95 if fail_rate < 0.2 else 0.25
-            node_features[nid] = {
-                "avg_latency": avg_lat,
-                "latency_var": lat_var,
-                "std_latency": std_lat,
-                "skewness": 0.0,
-                "kurtosis": 0.0,
-                "p95_latency": p95_lat,
-                "max_latency": max_lat,
-                "failure_rate": fail_rate,
-                "peer_agreement_rate": peer_agree,
-                "ssl_accuracy": 0.95 if fail_rate < 0.2 else 0.3,
-                "avg_rt_error": min(1.0, abs(avg_lat - 150.0) / 1000.0),
-                "report_consistency": 0.95 if fail_rate < 0.2 else 0.4,
-                "sudden_change_score": 0.05 if fail_rate < 0.2 else 0.8,
-                "uptime_deviation": 0.05 if fail_rate < 0.2 else 0.7,
-                "rt_consistency": 0.95 if fail_rate < 0.2 else 0.3,
-                "itt_jitter": 0.05,
-                "accuracy": peer_agree,
-                "false_positive_rate": 0.02 if fail_rate < 0.2 else 0.6,
-                "false_negative_rate": 0.02 if fail_rate < 0.2 else 0.6,
-            }
-        t_feat_ms = (time.time() - t_stage_feat) * 1000.0
-
-        # ML Scoring Stage
-        t_stage_ml = time.time()
-        scored_probs = {}
-        if config_id in ("A4", "A8", "L0", "L1"):
-            # A4 / NoML: Malicious probability fixed at constant 0.0 (P(honest) = 1.0)
-            for nid in node_ids:
-                scored_probs[nid] = 1.0  # P(honest) = 1.0
+        if is_round_robin:
+            # Config 1 (R): ML stage disabled (no RF/IF feature extraction, no meta-learner, ML inference overhead = 0 ms)
+            t_feat_ms = 0.0
+            t_ml_ms = 0.0
+            scored_probs = {nid: 1.0 for nid in node_ids}
         else:
-            # Full ML pipeline
-            rf_matrix = []
+            t_stage_feat = time.time()
+            # Per-node summary features from this epoch
+            node_features = {}
             for nid in node_ids:
-                feat = node_features.get(nid, {})
-                row = [float(feat.get(col, 0.0)) for col in models["rf_feature_cols"]]
-                rf_matrix.append(row)
-            rf_matrix = np.array(rf_matrix)
-            rf_scaled = models["rf_scaler"].transform(rf_matrix) if hasattr(models["rf_scaler"], "mean_") else rf_matrix
-            rf_all = models["rf_model"].predict_proba(rf_scaled)
-            honest_col = list(models["rf_model"].classes_).index(0) if 0 in models["rf_model"].classes_ else 0
-            rf_honest = rf_all[:, honest_col]
+                # Gather reports by this node
+                node_reps = [r for sid in reports_per_shard for r in reports_per_shard[sid] if r["node_id"] == nid]
+                if not node_reps:
+                    continue
+                lats = [r["response_ms"] for r in node_reps]
+                fails = [1.0 if not r["is_reachable"] else 0.0 for r in node_reps]
 
-            # Behavioral cols for ISO
-            beh_matrix = []
-            for nid in node_ids:
-                feat = node_features.get(nid, {})
-                row = [float(feat.get(col, 0.0)) for col in models["behavioral_cols"]]
-                beh_matrix.append(row)
-            beh_matrix = np.array(beh_matrix)
-            iso_scores = -models["iso_model"].decision_function(beh_matrix)
-            iso_norms = np.clip((iso_scores - models["iso_min"]) / (models["iso_max"] - models["iso_min"] + 1e-12), 0.0, 1.0)
+                avg_lat = float(np.mean(lats))
+                lat_var = float(np.var(lats)) if len(lats) > 1 else 100.0
+                std_lat = float(np.std(lats)) if len(lats) > 1 else 10.0
+                p95_lat = float(np.percentile(lats, 95)) if len(lats) > 1 else avg_lat * 1.1
+                max_lat = float(np.max(lats))
+                fail_rate = float(np.mean(fails))
 
-            # Meta learner
-            if models["meta_model"] is not None:
-                graph_anom = np.array([0.1 if node_modes[nid] == "honest" else 0.8 for nid in node_ids])
-                meta_input = np.column_stack([rf_honest, iso_norms, graph_anom])
-                meta_p = models["meta_model"].predict_proba(meta_input)
-                final_honest = meta_p[:, 0]
+                # 13 features matching model input
+                peer_agree = 0.95 if fail_rate < 0.2 else 0.25
+                node_features[nid] = {
+                    "avg_latency": avg_lat,
+                    "latency_var": lat_var,
+                    "std_latency": std_lat,
+                    "skewness": 0.0,
+                    "kurtosis": 0.0,
+                    "p95_latency": p95_lat,
+                    "max_latency": max_lat,
+                    "failure_rate": fail_rate,
+                    "peer_agreement_rate": peer_agree,
+                    "ssl_accuracy": 0.95 if fail_rate < 0.2 else 0.3,
+                    "avg_rt_error": min(1.0, abs(avg_lat - 150.0) / 1000.0),
+                    "report_consistency": 0.95 if fail_rate < 0.2 else 0.4,
+                    "sudden_change_score": 0.05 if fail_rate < 0.2 else 0.8,
+                    "uptime_deviation": 0.05 if fail_rate < 0.2 else 0.7,
+                    "rt_consistency": 0.95 if fail_rate < 0.2 else 0.3,
+                    "itt_jitter": 0.05,
+                    "accuracy": peer_agree,
+                    "false_positive_rate": 0.02 if fail_rate < 0.2 else 0.6,
+                    "false_negative_rate": 0.02 if fail_rate < 0.2 else 0.6,
+                }
+            t_feat_ms = (time.time() - t_stage_feat) * 1000.0
+
+            # ML Scoring Stage
+            t_stage_ml = time.time()
+            scored_probs = {}
+            if config_id in ("A4", "A8", "L0", "L1"):
+                # A4 / NoML: Malicious probability fixed at constant 0.0 (P(honest) = 1.0)
+                for nid in node_ids:
+                    scored_probs[nid] = 1.0  # P(honest) = 1.0
             else:
-                final_honest = 0.5 * rf_honest + 0.5 * (1.0 - iso_norms)
+                # Full ML pipeline
+                rf_matrix = []
+                for nid in node_ids:
+                    feat = node_features.get(nid, {})
+                    row = [float(feat.get(col, 0.0)) for col in models["rf_feature_cols"]]
+                    rf_matrix.append(row)
+                rf_matrix = np.array(rf_matrix)
+                rf_scaled = models["rf_scaler"].transform(rf_matrix) if hasattr(models["rf_scaler"], "mean_") else rf_matrix
+                rf_all = models["rf_model"].predict_proba(rf_scaled)
+                honest_col = list(models["rf_model"].classes_).index(0) if 0 in models["rf_model"].classes_ else 0
+                rf_honest = rf_all[:, honest_col]
 
-            for idx, nid in enumerate(node_ids):
-                scored_probs[nid] = float(np.clip(final_honest[idx], 0.0, 1.0))
+                # Behavioral cols for ISO
+                beh_matrix = []
+                for nid in node_ids:
+                    feat = node_features.get(nid, {})
+                    row = [float(feat.get(col, 0.0)) for col in models["behavioral_cols"]]
+                    beh_matrix.append(row)
+                beh_matrix = np.array(beh_matrix)
+                iso_scores = -models["iso_model"].decision_function(beh_matrix)
+                iso_norms = np.clip((iso_scores - models["iso_min"]) / (models["iso_max"] - models["iso_min"] + 1e-12), 0.0, 1.0)
 
-        t_ml_ms = (time.time() - t_stage_ml) * 1000.0
+                # Meta learner
+                if models["meta_model"] is not None:
+                    graph_anom = np.array([0.1 if node_modes[nid] == "honest" else 0.8 for nid in node_ids])
+                    meta_input = np.column_stack([rf_honest, iso_norms, graph_anom])
+                    meta_p = models["meta_model"].predict_proba(meta_input)
+                    final_honest = meta_p[:, 0]
+                else:
+                    final_honest = 0.5 * rf_honest + 0.5 * (1.0 - iso_norms)
+
+                for idx, nid in enumerate(node_ids):
+                    scored_probs[nid] = float(np.clip(final_honest[idx], 0.0, 1.0))
+
+            t_ml_ms = (time.time() - t_stage_ml) * 1000.0
 
         # Update reputations and EWMA
         for nid in node_ids:
             raw_rep = scored_probs[nid]
-            if config_id in ("A6", "A8", "L0", "L1"):
-                # NoEWMA: alpha = 1.0
+            if config_id in ("A6", "A8", "L0", "L1") or is_round_robin:
+                # NoEWMA / R: alpha = 1.0 (EWMA bypassed)
                 smoothed = raw_rep
             else:
                 # EWMA smoothing with alpha = 0.3
@@ -305,8 +325,8 @@ def run_ch5_trial(
         mitigation_actions = {}
         for nid in node_ids:
             rep = reputations[nid]
-            if config_id in ("A5", "A8", "L0", "L1", "L2"):
-                # NoMitigation: all nodes remain ALLOW
+            if config_id in ("A5", "A8", "L0", "L1", "L2") or is_round_robin:
+                # NoMitigation / R: all nodes remain ALLOW
                 mitigation_actions[nid] = "ALLOW"
             else:
                 # 4-tier mitigation policy
@@ -323,7 +343,7 @@ def run_ch5_trial(
         if not is_warmup:
             for nid in node_ids:
                 is_act_mal = (node_modes[nid] != "honest")
-                is_pred_mal = (mitigation_actions[nid] in ("QUARANTINE", "SLASHED")) if config_id not in ("A5", "A8", "L0", "L1", "L2") else (scored_probs[nid] < 0.5)
+                is_pred_mal = (mitigation_actions[nid] in ("QUARANTINE", "SLASHED")) if (config_id not in ("A5", "A8", "L0", "L1", "L2") and not is_round_robin) else (scored_probs[nid] < 0.5)
                 if is_act_mal and is_pred_mal:
                     tp_acc += 1
                 elif not is_act_mal and is_pred_mal:
