@@ -501,6 +501,85 @@ class PeerClient:
         logger.info(f"Report broadcast completed: {success_count}/{len(selected_urls)} peers received report for {report.url} (epoch {report.epoch_id})")
         
         return results
+
+    async def send_reports_batch(self, peer_url: str, reports: List['MonitoringReport']) -> bool:
+        """
+        Send a batch of signed MonitoringReports to peer_url at /reports/batch.
+        If the peer returns 404 (legacy endpoint), falls back to sending individual reports to /report.
+        
+        Args:
+            peer_url: Base URL of peer (e.g. http://127.0.0.1:8001)
+            reports: List of signed MonitoringReport objects or report dicts
+            
+        Returns:
+            bool: True if batch or fallback succeeded, False otherwise
+        """
+        if not reports:
+            return True
+            
+        headers = {
+            "X-Node-ID": self.node_id,
+            "Content-Type": "application/json"
+        }
+        payload = [asdict(r) if hasattr(r, '__dataclass_fields__') else r for r in reports]
+        
+        try:
+            async with aiohttp.ClientSession(
+                timeout=aiohttp.ClientTimeout(total=PeerConfig.REPORT_TIMEOUT),
+                connector=aiohttp.TCPConnector(limit=1, limit_per_host=1)
+            ) as session:
+                should_fallback = False
+                try:
+                    async with session.post(
+                        f"{peer_url}/reports/batch",
+                        json=payload,
+                        headers=headers
+                    ) as response:
+                        if response.status == 200:
+                            logger.info(f"Successfully sent batch of {len(reports)} reports to {peer_url}/reports/batch")
+                            return True
+                        elif response.status == 404:
+                            logger.warning(f"Peer {peer_url} does not support /reports/batch (404); falling back to /report")
+                            should_fallback = True
+                        else:
+                            logger.warning(f"Batch POST to {peer_url}/reports/batch returned status {response.status}")
+                            return False
+                except aiohttp.ClientError as e:
+                    logger.warning(f"Network error on batch POST to {peer_url}/reports/batch: {e}")
+                    return False
+                
+                # Fallback to /report if 404 returned
+                if should_fallback:
+                    all_success = True
+                    for r in reports:
+                        r_dict = asdict(r) if hasattr(r, '__dataclass_fields__') else r
+                        try:
+                            async with session.post(
+                                f"{peer_url}/report",
+                                json=r_dict,
+                                headers=headers
+                            ) as fb_resp:
+                                if fb_resp.status != 200:
+                                    all_success = False
+                        except Exception as e:
+                            logger.warning(f"Fallback POST to {peer_url}/report failed: {e}")
+                            all_success = False
+                    return all_success
+        except Exception as e:
+            logger.warning(f"Error in send_reports_batch to {peer_url}: {e}")
+            return False
+
+    async def broadcast_reports_batch(self, reports: List['MonitoringReport'], peer_urls: List[str]) -> Dict[str, bool]:
+        """
+        Broadcast a batch of reports to all specified peer URLs.
+        """
+        if not reports or not peer_urls:
+            return {}
+        results = {}
+        for peer_url in peer_urls:
+            success = await self.send_reports_batch(peer_url, reports)
+            results[peer_url] = success
+        return results
     
     async def handle_message(self, request):
         """Handle incoming messages from peers with rate limiting"""
