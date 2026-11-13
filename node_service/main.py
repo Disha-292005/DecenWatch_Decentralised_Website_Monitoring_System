@@ -153,6 +153,8 @@ pending_reports: Dict[str, deque] = {}  # node_id → deque of unverified report
 MAX_PENDING_PER_SENDER: int = 100    # max buffered reports per unregistered sender
 MAX_PENDING_SENDERS: int = 200       # max distinct unregistered senders buffered
 PENDING_REPORT_TTL_S: float = 300.0  # buffered reports expire after 5 minutes
+MAX_BATCH_SIZE: int = 100             # max reports allowed in /reports/batch
+MAX_BATCH_BODY_BYTES: int = 1024 * 1024  # 1 MB body size limit for /reports/batch
 
 # Load deployed contract info for real blockchain integration
 CONTRACT_INFO = None
@@ -1277,18 +1279,51 @@ async def receive_peer_report(payload: dict, request: Request):
     return res
 
 @app.post("/reports/batch")
-async def receive_peer_reports_batch(payload: Union[List[dict], dict], request: Request):
+async def receive_peer_reports_batch(request: Request):
     """
     Receive a batch of signed monitoring reports from peer node.
     Performs per-report signature verification and deduplication.
+    Enforces MAX_BATCH_SIZE (100) and request body size limit (1 MB).
     """
     sender_id = request.headers.get("X-Node-ID", "unknown")
+
+    # Check Content-Length header if present
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            if int(content_length) > MAX_BATCH_BODY_BYTES:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"Request body size {content_length} bytes exceeds maximum limit of {MAX_BATCH_BODY_BYTES} bytes (1 MB)"
+                )
+        except ValueError:
+            pass
+
+    # Read body bytes and enforce body size limit
+    body_bytes = await request.body()
+    if len(body_bytes) > MAX_BATCH_BODY_BYTES:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Request body size {len(body_bytes)} bytes exceeds maximum limit of {MAX_BATCH_BODY_BYTES} bytes (1 MB)"
+        )
+
+    try:
+        payload = json.loads(body_bytes.decode("utf-8")) if body_bytes else {}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Invalid JSON payload: {e}")
+
     if isinstance(payload, dict):
         reports_list = payload.get("reports", [])
     elif isinstance(payload, list):
         reports_list = payload
     else:
         raise HTTPException(status_code=400, detail="Invalid batch payload: must be list or dict with 'reports'")
+
+    if len(reports_list) > MAX_BATCH_SIZE:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Batch size {len(reports_list)} exceeds maximum limit of {MAX_BATCH_SIZE}"
+        )
 
     results = []
     accepted = 0

@@ -120,6 +120,30 @@ class TestReportBatching(unittest.TestCase):
         # Total in epoch_manager must be exactly 2
         self.assertEqual(len(self.em.epoch_reports[epoch_id]), 2)
 
+    def test_batch_size_limit_413(self):
+        """Test that batches exceeding MAX_BATCH_SIZE (100) are rejected with HTTP 413."""
+        # Create a batch of 101 reports
+        rep = self._create_signed_report(epoch_id=18, url="https://service-limit.com")
+        oversized_batch = [rep] * 101
+
+        resp = self.client.post("/reports/batch", json=oversized_batch, headers={"X-Node-ID": self.node_id})
+        self.assertEqual(resp.status_code, 413, "Batch exceeding 100 items must return 413")
+        self.assertIn("exceeds maximum limit", resp.json().get("detail", ""))
+
+    def test_request_body_size_limit_413(self):
+        """Test that requests exceeding 1 MB body size are rejected with HTTP 413."""
+        # Create a payload exceeding 1 MB (1024 * 1024 + 100 bytes)
+        large_padding = " " * (1024 * 1024 + 100)
+        oversized_payload = f'{{"reports": [], "padding": "{large_padding}"}}'.encode('utf-8')
+
+        resp = self.client.post(
+            "/reports/batch",
+            content=oversized_payload,
+            headers={"X-Node-ID": self.node_id, "Content-Type": "application/json"}
+        )
+        self.assertEqual(resp.status_code, 413, "Payload exceeding 1 MB must return 413")
+        self.assertIn("exceeds maximum limit", resp.json().get("detail", ""))
+
     def test_peer_client_sender_fallback_on_404(self):
         """Test that peer_client.send_reports_batch falls back to /report when peer returns 404."""
         loop = asyncio.new_event_loop()
