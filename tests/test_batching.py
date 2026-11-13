@@ -45,7 +45,9 @@ class TestReportBatching(unittest.TestCase):
             except Exception:
                 pass
 
-    def _create_signed_report(self, epoch_id=10, url="https://valid.target.com"):
+    def _create_signed_report(self, epoch_id=None, url="https://valid.target.com"):
+        if epoch_id is None:
+            epoch_id = int(time.time() // 60)
         report = MonitoringReport(
             url=url,
             epoch_id=epoch_id,
@@ -61,7 +63,7 @@ class TestReportBatching(unittest.TestCase):
 
     def test_mixed_valid_invalid_batch(self):
         """Test /reports/batch with a mixed batch containing valid and invalid reports."""
-        epoch_id = 10
+        epoch_id = self.em.get_current_epoch()
 
         # Report 1: valid signed report
         rep1 = self._create_signed_report(epoch_id=epoch_id, url="https://service-a.com")
@@ -101,7 +103,7 @@ class TestReportBatching(unittest.TestCase):
 
     def test_batch_deduplication(self):
         """Test that retrying reports in a batch correctly identifies duplicates and does not double count."""
-        epoch_id = 15
+        epoch_id = self.em.get_current_epoch()
         rep1 = self._create_signed_report(epoch_id=epoch_id, url="https://service-dedup.com")
         rep2 = self._create_signed_report(epoch_id=epoch_id, url="https://service-new.com")
 
@@ -123,7 +125,7 @@ class TestReportBatching(unittest.TestCase):
     def test_batch_size_limit_413(self):
         """Test that batches exceeding MAX_BATCH_SIZE (100) are rejected with HTTP 413."""
         # Create a batch of 101 reports
-        rep = self._create_signed_report(epoch_id=18, url="https://service-limit.com")
+        rep = self._create_signed_report(epoch_id=self.em.get_current_epoch(), url="https://service-limit.com")
         oversized_batch = [rep] * 101
 
         resp = self.client.post("/reports/batch", json=oversized_batch, headers={"X-Node-ID": self.node_id})
@@ -150,8 +152,8 @@ class TestReportBatching(unittest.TestCase):
         asyncio.set_event_loop(loop)
         try:
             client = PeerClient("test_sender_client", 8000)
-            rep1 = self._create_signed_report(epoch_id=20, url="https://fb-1.com")
-            rep2 = self._create_signed_report(epoch_id=20, url="https://fb-2.com")
+            rep1 = self._create_signed_report(epoch_id=self.em.get_current_epoch(), url="https://fb-1.com")
+            rep2 = self._create_signed_report(epoch_id=self.em.get_current_epoch(), url="https://fb-2.com")
 
             calls = []
             class MockResponse:
@@ -193,7 +195,7 @@ class TestReportBatching(unittest.TestCase):
             self.assertTrue(callable(getattr(client, "_send_individual_fallback")))
 
             peer_url = "http://legacy-peer:8001"
-            rep = self._create_signed_report(epoch_id=25, url="https://ttl-test.com")
+            rep = self._create_signed_report(epoch_id=self.em.get_current_epoch(), url="https://ttl-test.com")
 
             calls = []
             class MockResponse:

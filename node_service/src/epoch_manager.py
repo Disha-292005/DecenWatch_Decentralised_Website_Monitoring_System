@@ -77,7 +77,6 @@ class EpochManager:
         self.blockchain_client = blockchain_client
         
         # Epoch management
-        self.current_epoch = 0
         self.epoch_reports = defaultdict(list)  # epoch_id -> list of reports
         self.own_reports = {}  # epoch_id -> own report
         self.submitted_epochs = set()  # track locally submitted epochs to prevent duplicate submission
@@ -374,8 +373,18 @@ class EpochManager:
             return []
         
     def get_current_epoch(self) -> int:
-        """Get current epoch number"""
+        """Get current epoch number derived from wall clock"""
         return int(time.time() // self.epoch_duration)
+
+    @property
+    def current_epoch(self) -> int:
+        """Current epoch number derived from wall clock"""
+        return self.get_current_epoch()
+
+    @current_epoch.setter
+    def current_epoch(self, val: int):
+        # Ignored: current epoch is derived strictly from wall clock
+        pass
     
 
     
@@ -517,12 +526,13 @@ class EpochManager:
         sig_hash = hashlib.sha256(str(sig).encode("utf-8")).hexdigest()
         return (epoch_id, sender, url, sig_hash)
 
-    def prune_seen_reports(self, current_epoch: int):
+    def prune_seen_reports(self, current_epoch: Optional[int] = None):
         """
         Prune seen_reports to retain only the last EPOCH_WINDOW_SIZE epochs
         and cap the total set size at MAX_SEEN_REPORTS.
         """
-        self.current_epoch = max(self.current_epoch, current_epoch)
+        if current_epoch is None:
+            current_epoch = self.get_current_epoch()
         min_epoch = current_epoch - EPOCH_WINDOW_SIZE
         self.seen_reports = {k for k in self.seen_reports if k[0] >= min_epoch}
         if len(self.seen_reports) > MAX_SEEN_REPORTS:
@@ -557,18 +567,16 @@ class EpochManager:
                 logger.warning(f"Rejected report from {report.get('node_address', 'unknown')}: invalid signature")
                 return False
         
-        epoch_id = int(report.get("epoch_id", self.get_current_epoch()))
+        current_epoch = self.get_current_epoch()
+        epoch_id = int(report.get("epoch_id", current_epoch))
         
-        # Epoch-window check: reject late reports for pruned epochs (older than current_epoch - EPOCH_WINDOW_SIZE)
-        if self.current_epoch > 0 and epoch_id < (self.current_epoch - EPOCH_WINDOW_SIZE):
+        # Epoch-window check: reject reports outside [current - EPOCH_WINDOW_SIZE, current + 1]
+        if epoch_id > (current_epoch + 1) or epoch_id < (current_epoch - EPOCH_WINDOW_SIZE):
             logger.warning(
-                f"Rejected late report for epoch {epoch_id} from {report.get('node_address', 'unknown')}: "
-                f"outside epoch window (current_epoch={self.current_epoch}, min={self.current_epoch - EPOCH_WINDOW_SIZE})"
+                f"Rejected report for epoch {epoch_id} from {report.get('node_address', 'unknown')}: "
+                f"outside epoch window [{current_epoch - EPOCH_WINDOW_SIZE}, {current_epoch + 1}] (current_epoch={current_epoch})"
             )
             return False
-
-        if epoch_id > self.current_epoch:
-            self.current_epoch = epoch_id
 
         dedup_key = self.get_dedup_key(report)
 
@@ -577,7 +585,7 @@ class EpochManager:
             return False
 
         if len(self.seen_reports) >= MAX_SEEN_REPORTS:
-            self.prune_seen_reports(self.current_epoch)
+            self.prune_seen_reports(current_epoch)
             if len(self.seen_reports) >= MAX_SEEN_REPORTS:
                 self.seen_reports.pop()
 
