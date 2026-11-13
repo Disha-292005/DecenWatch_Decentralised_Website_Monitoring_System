@@ -78,6 +78,7 @@ class EpochManager:
         self.epoch_reports = defaultdict(list)  # epoch_id -> list of reports
         self.own_reports = {}  # epoch_id -> own report
         self.submitted_epochs = set()  # track locally submitted epochs to prevent duplicate submission
+        self.seen_reports = set()  # track (epoch, sender, url, sig_hash) to drop duplicate reports
         
         # Consensus results
         self.epoch_decisions = {}  # epoch_id -> decision
@@ -518,7 +519,17 @@ class EpochManager:
                 logger.warning(f"Rejected report from {report.get('node_address', 'unknown')}: invalid signature")
                 return False
         
-        epoch_id = report.get("epoch_id", self.get_current_epoch())
+        epoch_id = int(report.get("epoch_id", self.get_current_epoch()))
+        sender = report.get("node_address") or report.get("node_id") or report.get("sender") or "unknown"
+        url = report.get("url", "")
+        sig = report.get("signature") or report.get("report_hash") or ""
+        sig_hash = hashlib.sha256(str(sig).encode("utf-8")).hexdigest()
+        dedup_key = (epoch_id, sender, url, sig_hash)
+
+        if dedup_key in self.seen_reports:
+            logger.info(f"Duplicate report dropped for key {dedup_key}")
+            return False
+        self.seen_reports.add(dedup_key)
         
         if is_own:
             self.own_reports[epoch_id] = report

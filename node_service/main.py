@@ -1274,7 +1274,10 @@ async def receive_peer_report(payload: dict, request: Request):
         
         # Store verified report in epoch_manager (Phase 3)
         if epoch_manager:
-            await epoch_manager.add_report(asdict(report), is_own=False)
+            added = await epoch_manager.add_report(asdict(report), is_own=False)
+            if not added:
+                logger.info(f"Duplicate report dropped for {node_address}, epoch {report.epoch_id}")
+                return {"status": "duplicate", "message": "duplicate report dropped", "report_hash": report.report_hash[:16]}
             logger.info(f"Added peer report from {node_address} to epoch_manager for epoch {report.epoch_id}")
         else:
             # Fallback to peer_reports for compatibility
@@ -1331,8 +1334,9 @@ async def flush_pending_reports(node_id: str):
             if is_valid:
                 # Store verified report in epoch_manager
                 if epoch_manager:
-                    await epoch_manager.add_report(asdict(report), is_own=False)
-                    verified_count += 1
+                    added = await epoch_manager.add_report(asdict(report), is_own=False)
+                    if added:
+                        verified_count += 1
                 else:
                     # Fallback to peer_reports
                     peer_reports.append(asdict(report))
