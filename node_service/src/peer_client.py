@@ -507,6 +507,7 @@ class PeerClient:
     async def _send_individual_fallback(self, session: aiohttp.ClientSession, peer_url: str, reports: List[Any], headers: Dict[str, str]) -> bool:
         """
         Send reports individually to peer's /report endpoint when /reports/batch is unsupported.
+        Enforces per-request timeout, try/except per report, continues on failure, and returns overall success.
         """
         all_success = True
         for r in reports:
@@ -515,7 +516,8 @@ class PeerClient:
                 async with session.post(
                     f"{peer_url}/report",
                     json=r_dict,
-                    headers=headers
+                    headers=headers,
+                    timeout=aiohttp.ClientTimeout(total=PeerConfig.REPORT_TIMEOUT)
                 ) as fb_resp:
                     if fb_resp.status != 200:
                         all_success = False

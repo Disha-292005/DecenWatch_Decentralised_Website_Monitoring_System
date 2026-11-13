@@ -263,6 +263,95 @@ class TestReportBatching(unittest.TestCase):
         finally:
             loop.close()
 
+    def test_individual_fallback_continues_on_middle_failure(self):
+        """
+        Test that _send_individual_fallback:
+        1. Enforces per-request timeout.
+        2. Wraps each report in try/except and continues on failure (does not abort subsequent reports).
+        3. Returns overall success (False if any report failed, True if all succeeded).
+        """
+        import aiohttp
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            client = PeerClient("test_fallback_resilience", 8000)
+            peer_url = "http://test-peer:8001"
+            curr = self.em.get_current_epoch()
+            rep1 = self._create_signed_report(epoch_id=curr, url="https://service-1.com")
+            rep2 = self._create_signed_report(epoch_id=curr, url="https://service-2-failing.com")
+            rep3 = self._create_signed_report(epoch_id=curr, url="https://service-3.com")
+
+            attempted_urls = []
+            timeout_passed = []
+
+            class MockResponse:
+                def __init__(self, status):
+                    self.status = status
+                async def __aenter__(self):
+                    return self
+                async def __aexit__(self, *args):
+                    pass
+
+            def mock_post(url, **kwargs):
+                payload = kwargs.get("json", {})
+                target_url = payload.get("url")
+                attempted_urls.append(target_url)
+                if "timeout" in kwargs and isinstance(kwargs["timeout"], aiohttp.ClientTimeout):
+                    timeout_passed.append(kwargs["timeout"].total)
+                if target_url == "https://service-2-failing.com":
+                    raise aiohttp.ClientConnectionError("Connection aborted")
+                return MockResponse(200)
+
+            async def run_test():
+                async with aiohttp.ClientSession() as session:
+                    with patch.object(session, 'post', side_effect=mock_post):
+                        result = await client._send_individual_fallback(
+                            session,
+                            peer_url,
+                            [rep1, rep2, rep3],
+                            {"X-Node-ID": client.node_id}
+                        )
+                        return result
+
+            success = loop.run_until_complete(run_test())
+
+            # Verify that rep3 was attempted despite rep2 failing
+            self.assertEqual(
+                attempted_urls,
+                ["https://service-1.com", "https://service-2-failing.com", "https://service-3.com"],
+                "All reports must be attempted in sequence even if a middle report fails"
+            )
+            # Verify overall success is False because rep2 failed
+            self.assertFalse(success, "Overall success must be False when one report fails")
+            # Verify per-request timeout was provided for each call
+            self.assertEqual(len(timeout_passed), 3, "Per-request timeout must be passed for each report")
+            self.assertEqual(timeout_passed[0], 5.0, "Timeout must match PeerConfig.REPORT_TIMEOUT (5.0s)")
+
+            # Also verify all-success case returns True
+            attempted_urls.clear()
+            timeout_passed.clear()
+
+            def mock_post_all_success(url, **kwargs):
+                payload = kwargs.get("json", {})
+                attempted_urls.append(payload.get("url"))
+                return MockResponse(200)
+
+            async def run_success_test():
+                async with aiohttp.ClientSession() as session:
+                    with patch.object(session, 'post', side_effect=mock_post_all_success):
+                        return await client._send_individual_fallback(
+                            session,
+                            peer_url,
+                            [rep1, rep3],
+                            {"X-Node-ID": client.node_id}
+                        )
+
+            all_ok = loop.run_until_complete(run_success_test())
+            self.assertTrue(all_ok, "Overall success must be True when all reports succeed")
+            self.assertEqual(len(attempted_urls), 2)
+        finally:
+            loop.close()
+
 
 if __name__ == "__main__":
     unittest.main()
