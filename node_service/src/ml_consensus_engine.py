@@ -902,7 +902,6 @@ class EnhancedMLConsensusEngine:
             self.node_report_times[node_id].pop(0)
             
         url = report.get('url')
-        is_reachable = report.get('is_reachable', True)
         if majority_verdicts and url in majority_verdicts:
             agreed = (is_reachable == majority_verdicts[url])
         else:
