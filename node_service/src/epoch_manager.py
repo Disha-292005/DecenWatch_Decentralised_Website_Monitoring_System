@@ -61,6 +61,9 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
+EPOCH_WINDOW_SIZE = 5  # Number of historical epochs to retain dedup keys for
+MAX_SEEN_REPORTS = 100000  # Hard capacity cap on seen_reports deduplication set
+
 
 class EpochManager:
     """
@@ -505,6 +508,41 @@ class EpochManager:
             logger.error(f"Error verifying report signature: {e}")
             return False
     
+    def get_dedup_key(self, report: Dict) -> tuple:
+        """Construct canonical deduplication tuple (epoch, sender, url, sig_hash)."""
+        epoch_id = int(report.get("epoch_id", self.get_current_epoch()))
+        sender = report.get("node_address") or report.get("node_id") or report.get("sender") or "unknown"
+        url = report.get("url", "")
+        sig = report.get("signature") or report.get("report_hash") or ""
+        sig_hash = hashlib.sha256(str(sig).encode("utf-8")).hexdigest()
+        return (epoch_id, sender, url, sig_hash)
+
+    def prune_seen_reports(self, current_epoch: int):
+        """
+        Prune seen_reports to retain only the last EPOCH_WINDOW_SIZE epochs
+        and cap the total set size at MAX_SEEN_REPORTS.
+        """
+        self.current_epoch = max(self.current_epoch, current_epoch)
+        min_epoch = current_epoch - EPOCH_WINDOW_SIZE
+        self.seen_reports = {k for k in self.seen_reports if k[0] >= min_epoch}
+        if len(self.seen_reports) > MAX_SEEN_REPORTS:
+            sorted_keys = sorted(self.seen_reports, key=lambda k: k[0], reverse=True)
+            self.seen_reports = set(sorted_keys[:MAX_SEEN_REPORTS])
+        # Also clean up any lingering old epoch reports older than the window
+        for ep in [e for e in list(self.epoch_reports.keys()) if e < min_epoch]:
+            del self.epoch_reports[ep]
+        for ep in [e for e in list(self.own_reports.keys()) if e < min_epoch]:
+            del self.own_reports[ep]
+        logger.info(f"Pruned seen_reports for epoch {current_epoch} (min_epoch={min_epoch}): {len(self.seen_reports)} entries remaining")
+
+    def clear_epoch(self, epoch_id: int):
+        """Clear reports for a given epoch and prune seen_reports."""
+        if epoch_id in self.epoch_reports:
+            del self.epoch_reports[epoch_id]
+        if epoch_id in self.own_reports:
+            del self.own_reports[epoch_id]
+        self.prune_seen_reports(epoch_id)
+
     async def add_report(self, report: Dict, is_own: bool = False) -> bool:
         """
         Add a report to the current epoch with signature verification and persistence
@@ -520,15 +558,29 @@ class EpochManager:
                 return False
         
         epoch_id = int(report.get("epoch_id", self.get_current_epoch()))
-        sender = report.get("node_address") or report.get("node_id") or report.get("sender") or "unknown"
-        url = report.get("url", "")
-        sig = report.get("signature") or report.get("report_hash") or ""
-        sig_hash = hashlib.sha256(str(sig).encode("utf-8")).hexdigest()
-        dedup_key = (epoch_id, sender, url, sig_hash)
+        
+        # Epoch-window check: reject late reports for pruned epochs (older than current_epoch - EPOCH_WINDOW_SIZE)
+        if self.current_epoch > 0 and epoch_id < (self.current_epoch - EPOCH_WINDOW_SIZE):
+            logger.warning(
+                f"Rejected late report for epoch {epoch_id} from {report.get('node_address', 'unknown')}: "
+                f"outside epoch window (current_epoch={self.current_epoch}, min={self.current_epoch - EPOCH_WINDOW_SIZE})"
+            )
+            return False
+
+        if epoch_id > self.current_epoch:
+            self.current_epoch = epoch_id
+
+        dedup_key = self.get_dedup_key(report)
 
         if dedup_key in self.seen_reports:
             logger.info(f"Duplicate report dropped for key {dedup_key}")
             return False
+
+        if len(self.seen_reports) >= MAX_SEEN_REPORTS:
+            self.prune_seen_reports(self.current_epoch)
+            if len(self.seen_reports) >= MAX_SEEN_REPORTS:
+                self.seen_reports.pop()
+
         self.seen_reports.add(dedup_key)
         
         if is_own:
@@ -730,6 +782,7 @@ class EpochManager:
                 del self.epoch_reports[epoch_id]
             if epoch_id in self.own_reports:
                 del self.own_reports[epoch_id]
+            self.prune_seen_reports(epoch_id)
             return
 
         logger.info(f"Epoch {epoch_id}: Node {self.node_id} is acting as LEADER for Shard {my_shard_id}, executing consensus")
@@ -1098,6 +1151,7 @@ class EpochManager:
             del self.epoch_reports[epoch_id]
         if epoch_id in self.own_reports:
             del self.own_reports[epoch_id]
+        self.prune_seen_reports(epoch_id)
         
         logger.info(f"Epoch {epoch_id}: processing completed, reports cleared")
 

@@ -107,6 +107,67 @@ class TestReceiverDedup(unittest.TestCase):
         self.assertEqual(response2.json().get("status"), "duplicate")
         self.assertEqual(len(em.epoch_reports[42]), 1, "Retried POST must NOT double-count")
 
+    def test_seen_reports_pruning_and_window_check(self):
+        """
+        Verify that:
+        1. seen_reports prunes keys older than current_epoch - 5 when epochs are cleared/pruned.
+        2. seen_reports is strictly capped at 100,000 entries.
+        3. A late report for a pruned epoch is rejected by the epoch-window check.
+        4. Reports within the active epoch window are accepted.
+        """
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            em = EpochManager("test_prune_receiver")
+
+            # Ingest reports across epochs 2, 4, 5, and 10
+            rep_ep2 = self._create_signed_report(epoch_id=2, url="https://ep2.test.org")
+            rep_ep4 = self._create_signed_report(epoch_id=4, url="https://ep4.test.org")
+            rep_ep5 = self._create_signed_report(epoch_id=5, url="https://ep5.test.org")
+            rep_ep10 = self._create_signed_report(epoch_id=10, url="https://ep10.test.org")
+
+            self.assertTrue(loop.run_until_complete(em.add_report(rep_ep2, is_own=False)))
+            self.assertTrue(loop.run_until_complete(em.add_report(rep_ep4, is_own=False)))
+            self.assertTrue(loop.run_until_complete(em.add_report(rep_ep5, is_own=False)))
+            self.assertTrue(loop.run_until_complete(em.add_report(rep_ep10, is_own=False)))
+
+            # Before pruning: all 4 epoch keys are present
+            seen_epochs = {k[0] for k in em.seen_reports}
+            self.assertEqual(seen_epochs, {2, 4, 5, 10})
+
+            # Clear epoch 10: triggers prune_seen_reports(10), window is [10 - 5 = 5 .. 10]
+            em.clear_epoch(10)
+
+            # Old-epoch keys (epochs 2 and 4) must be removed
+            seen_epochs_after = {k[0] for k in em.seen_reports}
+            self.assertNotIn(2, seen_epochs_after, "Epoch 2 keys must be pruned")
+            self.assertNotIn(4, seen_epochs_after, "Epoch 4 keys must be pruned")
+            self.assertIn(5, seen_epochs_after, "Epoch 5 keys must be retained")
+            self.assertIn(10, seen_epochs_after, "Epoch 10 keys must be retained")
+
+            # Epoch-window check: late report for pruned epoch 4 must be rejected
+            late_rep = self._create_signed_report(epoch_id=4, url="https://late.test.org")
+            late_result = loop.run_until_complete(em.add_report(late_rep, is_own=False))
+            self.assertFalse(late_result, "Late report for pruned epoch 4 must be rejected by epoch-window check")
+            self.assertEqual(len(em.epoch_reports.get(4, [])), 0, "Pruned epoch reports must remain empty")
+
+            # Report within active window (epoch 8 >= 5) must be accepted
+            in_window_rep = self._create_signed_report(epoch_id=8, url="https://valid-window.test.org")
+            valid_result = loop.run_until_complete(em.add_report(in_window_rep, is_own=False))
+            self.assertTrue(valid_result, "Report within epoch window must be accepted")
+            self.assertEqual(len(em.epoch_reports.get(8, [])), 1)
+
+            # Test cap: add 105,000 synthetic entries to seen_reports and prune
+            for i in range(105000):
+                em.seen_reports.add((10, f"node_{i}", f"https://target_{i}.com", f"hash_{i}"))
+            self.assertGreater(len(em.seen_reports), 100000)
+
+            em.prune_seen_reports(10)
+            self.assertEqual(len(em.seen_reports), 100000, "seen_reports must be capped at 100,000 entries")
+        finally:
+            loop.close()
+
+
 
 if __name__ == "__main__":
     unittest.main()
