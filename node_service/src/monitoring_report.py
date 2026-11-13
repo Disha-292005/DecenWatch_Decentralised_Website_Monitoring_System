@@ -9,6 +9,7 @@ for the entire system.
 
 import hashlib
 import json
+import os
 import time
 from dataclasses import dataclass, field, asdict
 from typing import Optional
@@ -221,6 +222,9 @@ class ReportVerifier:
         for key in valid_fields:
             if key in data:
                 init_fields[key] = data[key]
+        
+        if 'epoch_id' not in init_fields or init_fields['epoch_id'] is None:
+            init_fields['epoch_id'] = current_epoch()
         
         report = MonitoringReport(**init_fields)
         

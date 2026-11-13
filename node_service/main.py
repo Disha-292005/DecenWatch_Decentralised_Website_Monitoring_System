@@ -1226,10 +1226,7 @@ async def _process_single_report(payload: dict, sender_id: str) -> dict:
             _queue.append((_now, payload))
             return {"status": "buffered", "reason": "awaiting public key registration", "report_hash": payload.get("report_hash", "unknown")[:16]}
         
-        # Convert payload to MonitoringReport
-        report = ReportVerifier.from_dict(payload)
-        
-        # Early dedup lookup before signature verification
+        # Early dedup lookup before signature verification and parsing
         if epoch_manager:
             dedup_key = epoch_manager.get_dedup_key(payload)
             if dedup_key in epoch_manager.seen_reports:
@@ -1237,8 +1234,11 @@ async def _process_single_report(payload: dict, sender_id: str) -> dict:
                 return {
                     "status": "duplicate",
                     "message": "duplicate report dropped",
-                    "report_hash": getattr(report, "report_hash", str(payload.get("report_hash", "")))[:16]
+                    "report_hash": str(payload.get("report_hash", ""))[:16]
                 }
+
+        # Convert payload to MonitoringReport
+        report = ReportVerifier.from_dict(payload)
 
         # Verify signature
         try:

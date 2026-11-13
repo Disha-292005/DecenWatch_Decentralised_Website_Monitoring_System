@@ -519,7 +519,8 @@ class EpochManager:
     
     def get_dedup_key(self, report: Dict) -> tuple:
         """Construct canonical deduplication tuple (epoch, sender, url, sig_hash)."""
-        epoch_id = int(report.get("epoch_id", self.get_current_epoch()))
+        raw_epoch = report.get("epoch_id")
+        epoch_id = int(raw_epoch) if raw_epoch is not None else self.get_current_epoch()
         sender = report.get("node_address") or report.get("node_id") or report.get("sender") or "unknown"
         url = report.get("url", "")
         sig = report.get("signature") or report.get("report_hash") or ""
@@ -568,7 +569,8 @@ class EpochManager:
                 return False
         
         current_epoch = self.get_current_epoch()
-        epoch_id = int(report.get("epoch_id", current_epoch))
+        raw_epoch = report.get("epoch_id")
+        epoch_id = int(raw_epoch) if raw_epoch is not None else current_epoch
         
         # Epoch-window check: reject reports outside [current - EPOCH_WINDOW_SIZE, current + 1]
         if epoch_id > (current_epoch + 1) or epoch_id < (current_epoch - EPOCH_WINDOW_SIZE):
