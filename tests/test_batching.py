@@ -176,6 +176,66 @@ class TestReportBatching(unittest.TestCase):
         finally:
             loop.close()
 
+    def test_legacy_peer_404_caching_and_ttl_expiry(self):
+        """
+        Test that:
+        1. _send_individual_fallback exists on PeerClient.
+        2. First broadcast to legacy peer gets 404, falls back to /report, and caches the 404 timestamp.
+        3. Second broadcast to the legacy peer skips /reports/batch directly while TTL is active.
+        4. After TTL expires (10 minutes), the peer retries /reports/batch.
+        """
+        import time as _time
+        loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(loop)
+        try:
+            client = PeerClient("test_caching_client", 8000)
+            self.assertTrue(hasattr(client, "_send_individual_fallback"), "PeerClient must define _send_individual_fallback")
+            self.assertTrue(callable(getattr(client, "_send_individual_fallback")))
+
+            peer_url = "http://legacy-peer:8001"
+            rep = self._create_signed_report(epoch_id=25, url="https://ttl-test.com")
+
+            calls = []
+            class MockResponse:
+                def __init__(self, status):
+                    self.status = status
+                async def __aenter__(self):
+                    return self
+                async def __aexit__(self, *args):
+                    pass
+
+            def mock_post(url, **kwargs):
+                calls.append(url)
+                if "/reports/batch" in url:
+                    return MockResponse(404)
+                return MockResponse(200)
+
+            with patch('aiohttp.ClientSession.post', side_effect=mock_post):
+                # 1. First broadcast: attempts /reports/batch (gets 404), caches, falls back to /report
+                res1 = loop.run_until_complete(client.broadcast_reports_batch([rep], [peer_url]))
+                self.assertTrue(res1.get(peer_url))
+                self.assertEqual(calls.count(f"{peer_url}/reports/batch"), 1)
+                self.assertEqual(calls.count(f"{peer_url}/report"), 1)
+                self.assertIn(peer_url, client.legacy_batch_peers)
+
+                # 2. Second broadcast within TTL: must skip /reports/batch entirely
+                res2 = loop.run_until_complete(client.broadcast_reports_batch([rep], [peer_url]))
+                self.assertTrue(res2.get(peer_url))
+                # Batch count must still be 1 (skipped /reports/batch!)
+                self.assertEqual(calls.count(f"{peer_url}/reports/batch"), 1, "Second broadcast must skip /reports/batch")
+                self.assertEqual(calls.count(f"{peer_url}/report"), 2, "Second broadcast must call /report via fallback")
+
+                # 3. Simulate TTL expiry: age the cached timestamp by 601 seconds (> 10 min TTL)
+                client.legacy_batch_peers[peer_url] = _time.time() - 601.0
+
+                # 3. Third broadcast: TTL expired, so it must retry /reports/batch
+                res3 = loop.run_until_complete(client.broadcast_reports_batch([rep], [peer_url]))
+                self.assertTrue(res3.get(peer_url))
+                self.assertEqual(calls.count(f"{peer_url}/reports/batch"), 2, "Third broadcast after TTL must retry /reports/batch")
+                self.assertEqual(calls.count(f"{peer_url}/report"), 3)
+        finally:
+            loop.close()
+
 
 if __name__ == "__main__":
     unittest.main()

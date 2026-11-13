@@ -11,7 +11,7 @@ import json
 import logging
 import time
 import gzip
-from typing import Dict, List, Optional, Set, Callable, Tuple
+from typing import Dict, List, Optional, Set, Callable, Tuple, Any
 from datetime import datetime
 import socket
 from dataclasses import dataclass, asdict
@@ -54,6 +54,7 @@ class PeerConfig:
     RETRY_BACKOFF_BASE = 0.5  # seconds
     RATE_LIMIT_PER_SECOND = 100
     COMPRESSION_THRESHOLD = 1024  # bytes - only compress payloads larger than this
+    BATCH_404_TTL_SECONDS = 600.0  # 10 minutes cache TTL for legacy peers returning 404 on /reports/batch
 
 @dataclass
 class PeerNode:
@@ -93,6 +94,7 @@ class PeerClient:
         self._connector = None  # Connection pool
         self._node_signer = None  # Will be set from main.py
         self._message_timestamps: List[float] = []  # For rate limiting
+        self.legacy_batch_peers: Dict[str, float] = {}  # peer_url -> timestamp of 404 response (10-min TTL)
         
         # Message types
         self.MESSAGE_TYPES = {
@@ -502,10 +504,31 @@ class PeerClient:
         
         return results
 
+    async def _send_individual_fallback(self, session: aiohttp.ClientSession, peer_url: str, reports: List[Any], headers: Dict[str, str]) -> bool:
+        """
+        Send reports individually to peer's /report endpoint when /reports/batch is unsupported.
+        """
+        all_success = True
+        for r in reports:
+            r_dict = asdict(r) if hasattr(r, '__dataclass_fields__') else r
+            try:
+                async with session.post(
+                    f"{peer_url}/report",
+                    json=r_dict,
+                    headers=headers
+                ) as fb_resp:
+                    if fb_resp.status != 200:
+                        all_success = False
+            except Exception as e:
+                logger.warning(f"Fallback POST to {peer_url}/report failed: {e}")
+                all_success = False
+        return all_success
+
     async def send_reports_batch(self, peer_url: str, reports: List['MonitoringReport']) -> bool:
         """
         Send a batch of signed MonitoringReports to peer_url at /reports/batch.
-        If the peer returns 404 (legacy endpoint), falls back to sending individual reports to /report.
+        If the peer returns 404 (legacy endpoint), caches the 404 result for 10 minutes (TTL)
+        and falls back to sending individual reports to /report.
         
         Args:
             peer_url: Base URL of peer (e.g. http://127.0.0.1:8001)
@@ -523,11 +546,20 @@ class PeerClient:
         }
         payload = [asdict(r) if hasattr(r, '__dataclass_fields__') else r for r in reports]
         
+        now = time.time()
+        cached_404_ts = self.legacy_batch_peers.get(peer_url)
+        is_legacy_cached = (cached_404_ts is not None and (now - cached_404_ts) < PeerConfig.BATCH_404_TTL_SECONDS)
+
         try:
             async with aiohttp.ClientSession(
                 timeout=aiohttp.ClientTimeout(total=PeerConfig.REPORT_TIMEOUT),
                 connector=aiohttp.TCPConnector(limit=1, limit_per_host=1)
             ) as session:
+                # If cached within 10-minute TTL as a legacy peer lacking /reports/batch, skip batch POST directly
+                if is_legacy_cached:
+                    logger.debug(f"Peer {peer_url} cached as legacy (404 TTL active); skipping /reports/batch")
+                    return await self._send_individual_fallback(session, peer_url, reports, headers)
+
                 should_fallback = False
                 try:
                     async with session.post(
@@ -536,10 +568,13 @@ class PeerClient:
                         headers=headers
                     ) as response:
                         if response.status == 200:
+                            if peer_url in self.legacy_batch_peers:
+                                del self.legacy_batch_peers[peer_url]
                             logger.info(f"Successfully sent batch of {len(reports)} reports to {peer_url}/reports/batch")
                             return True
                         elif response.status == 404:
-                            logger.warning(f"Peer {peer_url} does not support /reports/batch (404); falling back to /report")
+                            logger.warning(f"Peer {peer_url} does not support /reports/batch (404); caching 404 for 10m and falling back to /report")
+                            self.legacy_batch_peers[peer_url] = now
                             should_fallback = True
                         else:
                             logger.warning(f"Batch POST to {peer_url}/reports/batch returned status {response.status}")
@@ -550,21 +585,7 @@ class PeerClient:
                 
                 # Fallback to /report if 404 returned
                 if should_fallback:
-                    all_success = True
-                    for r in reports:
-                        r_dict = asdict(r) if hasattr(r, '__dataclass_fields__') else r
-                        try:
-                            async with session.post(
-                                f"{peer_url}/report",
-                                json=r_dict,
-                                headers=headers
-                            ) as fb_resp:
-                                if fb_resp.status != 200:
-                                    all_success = False
-                        except Exception as e:
-                            logger.warning(f"Fallback POST to {peer_url}/report failed: {e}")
-                            all_success = False
-                    return all_success
+                    return await self._send_individual_fallback(session, peer_url, reports, headers)
         except Exception as e:
             logger.warning(f"Error in send_reports_batch to {peer_url}: {e}")
             return False
