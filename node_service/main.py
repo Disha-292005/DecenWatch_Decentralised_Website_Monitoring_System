@@ -1227,6 +1227,17 @@ async def _process_single_report(payload: dict, sender_id: str) -> dict:
         # Convert payload to MonitoringReport
         report = ReportVerifier.from_dict(payload)
         
+        # Early dedup lookup before signature verification
+        if epoch_manager:
+            dedup_key = epoch_manager.get_dedup_key(payload)
+            if dedup_key in epoch_manager.seen_reports:
+                logger.info(f"Early dedup drop for {node_address}, epoch {dedup_key[0]}")
+                return {
+                    "status": "duplicate",
+                    "message": "duplicate report dropped",
+                    "report_hash": getattr(report, "report_hash", str(payload.get("report_hash", "")))[:16]
+                }
+
         # Verify signature
         try:
             is_valid = ReportVerifier.verify(report, sender_pubkey)

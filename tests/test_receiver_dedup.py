@@ -7,6 +7,7 @@ and that retried POST requests do not double-count reports.
 import os
 import sys
 import unittest
+from unittest.mock import patch
 import asyncio
 import tempfile
 import shutil
@@ -166,6 +167,48 @@ class TestReceiverDedup(unittest.TestCase):
             self.assertEqual(len(em.seen_reports), 100000, "seen_reports must be capped at 100,000 entries")
         finally:
             loop.close()
+
+    def test_early_dedup_before_signature_verification(self):
+        """
+        Verify that:
+        1. A forged report (invalid signature) never adds a key to seen_reports.
+        2. A valid report adds a key and is accepted.
+        3. A retried valid report is dropped via early dedup lookup WITHOUT calling ReportVerifier.verify.
+        """
+        em = EpochManager("test_early_dedup_receiver")
+        main_module.epoch_manager = em
+        main_module.peer_public_keys[self.node_id] = self.pubkey_hex
+        main_module.banned_nodes = set()
+
+        client = TestClient(main_module.app)
+
+        # 1. Forged report: tamper with signature
+        forged_payload = self._create_signed_report(epoch_id=45, url="https://forged.gateway.com")
+        forged_payload["signature"] = "00" * 64  # Invalid signature
+        forged_key = em.get_dedup_key(forged_payload)
+
+        resp_forged = client.post("/report", json=forged_payload, headers={"X-Node-ID": self.node_id})
+        self.assertEqual(resp_forged.status_code, 200)
+        self.assertEqual(resp_forged.json().get("status"), "rejected")
+        self.assertIn("invalid signature", resp_forged.json().get("reason", ""))
+        self.assertNotIn(forged_key, em.seen_reports, "Forged report key must never be added to seen_reports")
+
+        # 2. Valid report: should verify and be accepted
+        valid_payload = self._create_signed_report(epoch_id=45, url="https://forged.gateway.com")
+        valid_key = em.get_dedup_key(valid_payload)
+
+        resp_valid = client.post("/report", json=valid_payload, headers={"X-Node-ID": self.node_id})
+        self.assertEqual(resp_valid.status_code, 200)
+        self.assertEqual(resp_valid.json().get("status"), "accepted")
+        self.assertIn(valid_key, em.seen_reports, "Valid report key must be added to seen_reports")
+
+        # 3. Retried valid report: should be dropped by early dedup without calling ReportVerifier.verify
+        with patch.object(ReportVerifier, "verify", side_effect=AssertionError("verify() should NOT be called for duplicate")):
+            resp_retry = client.post("/report", json=valid_payload, headers={"X-Node-ID": self.node_id})
+            self.assertEqual(resp_retry.status_code, 200)
+            self.assertEqual(resp_retry.json().get("status"), "duplicate")
+            self.assertEqual(resp_retry.json().get("message"), "duplicate report dropped")
+
 
 
 
