@@ -1299,18 +1299,23 @@ async def receive_peer_reports_batch(request: Request):
         except ValueError:
             pass
 
-    # Read body bytes and enforce body size limit
-    body_bytes = await request.body()
-    if len(body_bytes) > MAX_BATCH_BODY_BYTES:
-        raise HTTPException(
-            status_code=413,
-            detail=f"Request body size {len(body_bytes)} bytes exceeds maximum limit of {MAX_BATCH_BODY_BYTES} bytes (1 MB)"
-        )
+    # Stream body with a running byte count and abort at 1 MB even without Content-Length
+    body_chunks = []
+    total_bytes = 0
+    async for chunk in request.stream():
+        total_bytes += len(chunk)
+        if total_bytes > MAX_BATCH_BODY_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Request body size exceeds maximum limit of {MAX_BATCH_BODY_BYTES} bytes (1 MB)"
+            )
+        body_chunks.append(chunk)
+    body_bytes = b"".join(body_chunks)
 
     try:
         payload = json.loads(body_bytes.decode("utf-8")) if body_bytes else {}
     except Exception as e:
-        raise HTTPException(status_code=400, detail=f"Invalid JSON payload: {e}")
+        raise HTTPException(status_code=400, detail=f"Malformed JSON: {e}")
 
     if isinstance(payload, dict):
         reports_list = payload.get("reports", [])

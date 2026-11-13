@@ -146,6 +146,31 @@ class TestReportBatching(unittest.TestCase):
         self.assertEqual(resp.status_code, 413, "Payload exceeding 1 MB must return 413")
         self.assertIn("exceeds maximum limit", resp.json().get("detail", ""))
 
+    def test_chunked_oversize_body_returns_413(self):
+        """Test that chunked streaming payload exceeding 1 MB without Content-Length returns 413."""
+        def chunk_generator():
+            chunk = b" " * 65536
+            for _ in range(17):  # 17 * 64 KB = 1,114,112 bytes > 1,048,576
+                yield chunk
+
+        resp = self.client.post(
+            "/reports/batch",
+            content=chunk_generator(),
+            headers={"X-Node-ID": self.node_id, "Content-Type": "application/json"}
+        )
+        self.assertEqual(resp.status_code, 413, "Chunked streaming payload exceeding 1 MB must return 413")
+        self.assertIn("exceeds maximum limit", resp.json().get("detail", ""))
+
+    def test_malformed_json_returns_400(self):
+        """Test that malformed JSON in /reports/batch returns 400."""
+        resp = self.client.post(
+            "/reports/batch",
+            content=b"{malformed_json: true, unterminated",
+            headers={"X-Node-ID": self.node_id, "Content-Type": "application/json"}
+        )
+        self.assertEqual(resp.status_code, 400, "Malformed JSON must return 400")
+        self.assertIn("Malformed JSON", resp.json().get("detail", ""))
+
     def test_peer_client_sender_fallback_on_404(self):
         """Test that peer_client.send_reports_batch falls back to /report when peer returns 404."""
         loop = asyncio.new_event_loop()
