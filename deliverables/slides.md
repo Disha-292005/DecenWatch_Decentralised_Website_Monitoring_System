@@ -55,7 +55,7 @@
 | **4. Commit Timing** | RL / Bellman DP | Periodic epoch settlement | **Static Settlement Matches RL**: Matches optimal DP within 3.5% without dynamic policy risk. |
 | **5. Closed-Loop Attacker**| Adversarial RL | Domain heuristic generators | **Domain Modeling Beats RL**: Heuristics uncovered latency bias; RL produced high-churn noise. |
 
-*Takeaway*: Deterministic engineering and domain-calibrated rules consistently match or outperform RL across all operational domains.
+*Takeaway*: Evaluated across five decision points, RL achieved no win over static baselines. With 29/29 tests passing, all performance, security, and detection improvements came entirely from non-RL fixes and the supervised detector.
 
 ---
 
@@ -66,7 +66,7 @@
 - **Strict Receiver DoS Defense**: Streaming body byte-counter aborts payloads $>1\text{ MB}$ with HTTP 413 even without `Content-Length`; malformed JSON rejected with HTTP 400.
 - **Fail-Safe Peer Fallback**: Cached 404 responses per peer with a 10-minute TTL to prevent request flooding, adding per-request timeouts (2.0s) and continuation logic.
 - **Deduplication Table Poisoning Fix**: Dedup key addition to `seen_reports` strictly gated behind cryptographic Ed25519 signature verification.
-- **Epoch-Freeze Neutralization**: Current epoch derived purely from wall clock (`int(time.time() // epoch_duration)`), eliminating forward-dated epoch manipulation.
+- **Epoch-Freeze Neutralization**: Current epoch derived purely from wall clock (`int(time.time() // epoch_duration)`); stale epochs and future freeze attacks are rejected without advancing `current_epoch` or pruning `seen_reports`, keeping honest telemetry accepted.
 - **Full Verification**: 29/29 repository unit and integration tests passing.
 
 ---
@@ -79,10 +79,12 @@
   - *Peer-relative latency*: divided by peer consensus median per URL.
   - Preserved non-latency signals: reachability failure rate, majority agreement, and flip frequency.
 - **Cryptographic Hash Verification**: SHA-256 of `model_v3.joblib` + `calibrator_v3.joblib` attested in report metadata; warnings logged on peer mismatch without consensus disruption.
-- **Empirical Cluster Results (150 Epochs, 21 Nodes)**:
-  - *Honest Safety*: **0.00%** false quarantine rate; worst single honest node flag rate plummeted from 100% in v2 to **0.67%**.
-  - *Flaky Tolerance*: **0.89%** quarantine rate (well under the 1.0% limit).
-  - *Byzantine Detection*: $\mathbf{\ge 0.9999}$ active AUC on blatant, flapping, periodic on-off, and collusion attackers within 3–5 epochs.
+- **Runtime Latency & Cutover Speedup**: Shadow mode adds ~17 ms overhead per round (measured at +17.3 ms in Workload W1 [SRC: `perf/results/w1_results.json`] and +22.2 ms p50 in 30-round consensus benchmark [SRC: `deliverables/benchmark_raw.json`, `deliverables/benchmarks.md`]); post-cutover speedup ($1.23\times$, 148.7 ms to 121.5 ms p50 at $N=20$ in Workload W1 / Fig 8) applies only after legacy pipeline deprecation.
+- **Seeded Simulation Cluster Results (60 Epochs, 20 Nodes, Seeded Demo)** [SRC: `deliverables/demo_output.txt`]:
+  - *Honest Safety (11 nodes)*: **0.00%** false quarantine rate; Cand v3 mean score 0.9931; worst single honest node flag rate dropped from 100% in v2 to **1.67%** (`node_2`, 1/60 epochs).
+  - *Flaky Node Safety (3 nodes)*: **0.00%** false quarantine rate; Cand v3 mean score 0.9401 (never quarantined).
+  - *Byzantine Containment*: Blatant quarantined at Epoch 3 (96.67%, score 0.0274), Flapping at Epoch 4 (95.00%, score 0.0349), Collusion pair at Epoch 5 (93.33%, score 0.0564), Periodic On-Off at Epoch 6 (91.67%, score 0.0899).
+  - *Known Boundary*: Subtle drift escaped single-stage containment (0.00% quarantine, score 0.9746) due to uniform latency inflation without reachability flipping.
 
 ---
 
@@ -91,8 +93,8 @@
 
 - **Simulator-to-Real Gap**:
   - Detection results were validated in discrete-event cluster environments; live multi-region deployment across real cloud providers is required to evaluate organic wide-area internet latency tails.
-- **Subtle Latency Drift Boundary**:
-  - Subtle latency inflation (e.g. $+10\%$ across all targets) without reachability flipping is scale-invariant and evades single-epoch isolation ($0.00\%$ quarantine). Catching subtle drift requires a second-stage 20-epoch accumulated peer-relative rule.
+- **Subtle Drift Boundary**:
+  - In the 60-epoch demo, subtle drift escaped single-stage containment (0.00% quarantine, Cand v3 mean 0.9746) [SRC: `deliverables/demo_output.txt`]. Subtle latency inflation without reachability flipping evades single-stage containment; catching subtle drift requires a second-stage 20-epoch accumulated peer-relative rule.
 - **Smart Contract Multi-Epoch Boundary**:
   - Blockchain commit batching across multiple epochs was not shipped because `DecenWatch.sol` enforces sequential increment checks (`epoch == lastEpoch + 1`), which requires a contract upgrade.
 

@@ -74,6 +74,6 @@ Tested against an adversary submitting out-of-window Ed25519-signed reports in t
 | **Deduplication Ordering** | Key added before signature check | Key added strictly after signature check | **Immune to dedup-table poisoning** |
 | **Epoch Derivation** | Maximum received `epoch_id` | Pure wall-clock `int(time.time() // duration)` | **Immune to epoch-freeze attack** |
 | **Consensus Shadow Latency** | 150.07 ms (p50) | 172.23 ms (p50) (+22.15 ms overhead) | **Easily fits within 5s window** |
-| **Honest False Quarantine** | 0.00% | 0.00% (Worst honest node 0.67% flags) | **Production-safe parity** |
+| **Honest False Quarantine** | 0.00% | 0.00% (Worst honest node 1.67% flags [SRC: `deliverables/demo_output.txt`]) | **Production-safe parity** |
 | **Collusion Detection** | 0.00% quarantine (0.5000 AUC) | 97.33% quarantine (0.9999 active AUC) | **Full attacker containment** |
 

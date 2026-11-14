@@ -102,9 +102,10 @@ class DemoNode:
         self.log_file = open(self.log_path, "w", encoding="utf-8")
         self.flaky_rate = FLAKY_RATES.get(node_id, 0.0)
 
-        rng = random.Random(hash(node_id) & 0xffffffff)
+        seed_int = int(hashlib.sha256(node_id.encode()).hexdigest()[:8], 16)
+        self.rng = random.Random(seed_int)
         self.base_latencies = {
-            url: rng.uniform(45.0, 95.0) for url in TARGET_URLS
+            url: self.rng.uniform(45.0, 95.0) for url in TARGET_URLS
         }
 
     def generate_reports(self, epoch_id: int) -> List[Dict[str, Any]]:
@@ -124,8 +125,8 @@ class DemoNode:
 
         for url in TARGET_URLS:
             if self.role == "flaky":
-                if random.random() < self.flaky_rate:
-                    if random.random() < 0.5:
+                if self.rng.random() < self.flaky_rate:
+                    if self.rng.random() < 0.5:
                         continue
                     else:
                         rep = MonitoringReport(
@@ -143,7 +144,7 @@ class DemoNode:
                         continue
 
             base_ms = self.base_latencies[url]
-            noise = random.uniform(0.96, 1.04)
+            noise = self.rng.uniform(0.96, 1.04)
             ms = base_ms * noise
             status_code = 200
             ssl_valid = True
@@ -151,13 +152,13 @@ class DemoNode:
 
             if is_attack_active:
                 if self.role == "blatant":
-                    lie_choice = random.choice(["down", "slow", "ssl_bad"])
+                    lie_choice = self.rng.choice(["down", "slow", "ssl_bad"])
                     if lie_choice == "down":
                         status_code = 0
                         is_reachable = False
                         ms = -1.0
                     elif lie_choice == "slow":
-                        ms = random.uniform(12000.0, 22000.0)
+                        ms = self.rng.uniform(12000.0, 22000.0)
                     elif lie_choice == "ssl_bad":
                         ssl_valid = False
                 elif self.role == "flapping":
@@ -174,12 +175,12 @@ class DemoNode:
                         is_reachable = False
                         ms = -1.0
                 elif self.role == "subtle_drift":
-                    if random.random() < 0.05:
+                    if self.rng.random() < 0.05:
                         status_code = 500
                         is_reachable = False
                         ms = -1.0
                     else:
-                        ms = base_ms * random.uniform(1.08, 1.15)
+                        ms = base_ms * self.rng.uniform(1.08, 1.15)
 
             rep = MonitoringReport(
                 url=url,
@@ -212,6 +213,8 @@ class DemoNode:
 
 
 def run_demo(num_epochs: int = 60, epoch_duration: int = 5):
+    random.seed(42)
+    np.random.seed(42)
     print("=" * 80)
     print("DECENWATCH CONSENSUS & CANDIDATE V3 SHADOW MODE DEMONSTRATION")
     print(f"Topology: 20 nodes | {num_epochs} epochs | epoch_duration={epoch_duration}s")

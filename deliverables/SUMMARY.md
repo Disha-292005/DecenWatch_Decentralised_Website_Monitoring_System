@@ -6,6 +6,8 @@
 
 ## 1. What Shipped on `perf-fixes`
 
+With 29/29 test suite tests passing, Reinforcement Learning was evaluated across five consensus decision points and showed no win over static baselines. All measured performance, throughput, security, and detection improvements came entirely from non-RL engineering fixes and the supervised detector.
+
 Fourteen targeted commits were implemented and validated against the full 29-test test suite:
 
 1. **`76d0aef8`**: Fixed `extract_features_from_reports` by removing line 905 `is_reachable` overwrite, restoring correct peer agreement rate calculations.
@@ -14,7 +16,7 @@ Fourteen targeted commits were implemented and validated against the full 29-tes
 4. **`9ffb26aa`**: Added chunked body streaming to abort payloads exceeding 1 MB without `Content-Length` and return HTTP 400 on malformed JSON.
 5. **`4500f5ee` & `2ec066fa`**: Hardened `_send_individual_fallback` with peer 404 caching (10-minute TTL), per-request timeouts (2.0s), and failure continuation.
 6. **`0239f0f1`**: Added pruning of `seen_reports` retaining the last 5 epochs, capped at 100,000 entries, with out-of-window report rejection.
-7. **`a6352566`**: Derived `current_epoch` strictly from wall clock (`int(time.time() // epoch_duration)`), eliminating epoch-freeze and state-pruning exploits.
+7. **`a6352566`**: Derived `current_epoch` strictly from wall clock (`int(time.time() // epoch_duration)`), eliminating epoch-freeze attacks: stale historical reports are rejected, and future epoch freeze attacks are rejected without advancing `current_epoch` or pruning `seen_reports`, ensuring subsequent honest reports are accepted.
 8. **`a920a854`**: Verified end-to-end key generation parity between early dedup in `main.py` and `epoch_manager.add_report`.
 9. **`965fad51`**: Enforced signature validation before mutating `seen_reports` and rejected missing or null `epoch_id` with HTTP 400.
 10. **`49a7b373`**: Integrated Candidate v3 into `EnhancedMLConsensusEngine` in shadow mode with 12 scale-invariant features, SHA-256 model hash check, and shadow EWMA tiering.
@@ -27,10 +29,12 @@ Candidate v3 is active in non-disruptive shadow mode alongside the shipped produ
 - **Scale-Invariant Telemetry**: Extracts 12 features using `DetectorFeatureExtractorV3`, normalizing raw latency by the node's own rolling median per URL and the peer consensus median.
 - **Model Hash Attestation**: Computes SHA-256 of `model_v3.joblib` + `calibrator_v3.joblib` (`9757ec17...`), incorporates the hash into epoch report metadata, and logs `MODEL_HASH_MISMATCH` warnings on peer discrepancy.
 - **Shadow Isolation**: Maintained in an independent EWMA state ($\alpha=0.30, T_S=0.60$) logging `SHADOW_EVAL` lines without altering production decisions.
-- **Cluster Evidence (150 Epochs, 21 Nodes)**:
-  - **Honest Nodes**: 0.00% false quarantine rate; worst single honest node flag rate dropped from 100% (in v2) to **0.67%**.
-  - **Flaky Nodes**: 0.89% quarantine rate, safely below the 1.0% tolerance budget.
-  - **Attack Containment**: $\ge 0.9999$ active AUC on blatant, flapping, periodic on-off, and collusion attackers within 3–5 epochs.
+- **Runtime Latency & Cutover Speedup**: Shadow mode adds ~17 ms overhead per round (measured at +17.3 ms in Workload W1 [SRC: `perf/results/w1_results.json`] and +22.2 ms p50 in 30-round consensus benchmark [SRC: `deliverables/benchmark_raw.json`, `deliverables/benchmarks.md`]) because both shipped and shadow pipelines execute concurrently. The post-cutover speedup ($1.23\times$ reduction from 148.7 ms to 121.5 ms p50 at $N=20$ [SRC: `perf/results/w1_results.json`, Fig 8]) applies only after full production cutover when the legacy pipeline is deactivated.
+- **Seeded Simulation Cluster Evidence (60 Epochs, 20 Nodes, Seeded Demo)** [SRC: `deliverables/demo_output.txt`]:
+  - **Honest Nodes (11 nodes)**: 0.00% false quarantine rate; Cand v3 mean score 0.9931; worst single honest node flag rate dropped from 100% (in v2) to **1.67%** (`node_2`, 1/60 epochs).
+  - **Flaky Nodes (3 nodes)**: 0.00% false quarantine rate; Cand v3 mean score 0.9401 (never quarantined).
+  - **Attack Containment**: Blatant quarantined at Epoch 3 (96.67% quarantine fraction, score 0.0274), Flapping at Epoch 4 (95.00%, score 0.0349), Collusion pair at Epoch 5 (93.33%, score 0.0564), Periodic On-Off at Epoch 6 (91.67%, score 0.0899).
+  - **Known Detector Boundary**: Subtle drift escaped single-stage containment (0.00% quarantine, score 0.9746) because pure scale-invariant normalization does not catch uniform subtle latency inflation when reachability verdicts remain identical; catching subtle drift requires a second-stage 20-epoch accumulated peer-relative divergence rule.
 
 ---
 
@@ -58,6 +62,6 @@ Candidate v3 is active in non-disruptive shadow mode alongside the shipped produ
 ## 5. System Limitations & Boundaries
 
 1. **Simulated Telemetry**: Cluster validation was conducted under synthetic network and latency traces; live testnet validation under organic wide-area internet jitter is required before full cutover.
-2. **Subtle Latency Drift**: Pure scale-invariant normalization does not catch subtle latency inflation (e.g. $+10\%$ spread across all targets) when reachability verdicts remain identical; containment requires an accumulated peer-relative divergence rule.
+2. **Subtle Drift Boundary**: In the 60-epoch demo, subtle drift escaped single-stage containment (0.00% quarantine, Cand v3 mean score 0.9746) [SRC: `deliverables/demo_output.txt`]. Pure scale-invariant normalization does not catch subtle latency inflation (e.g. $+10\%$ spread across all targets) when reachability verdicts remain identical; robust containment requires an accumulated peer-relative divergence rule.
 3. **Single-Seed Cluster Runs**: Cluster replay benchmarks were verified on fixed seeds; full production promotion warrants automated multi-seed continuous shadow evaluation.
 
