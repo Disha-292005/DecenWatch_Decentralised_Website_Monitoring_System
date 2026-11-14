@@ -223,8 +223,12 @@ class ReportVerifier:
             if key in data:
                 init_fields[key] = data[key]
         
-        if 'epoch_id' not in init_fields or init_fields['epoch_id'] is None:
-            init_fields['epoch_id'] = current_epoch()
+        if 'epoch_id' not in data or data['epoch_id'] is None:
+            raise ValueError("Missing or null epoch_id")
+        try:
+            init_fields['epoch_id'] = int(data['epoch_id'])
+        except (ValueError, TypeError):
+            raise ValueError(f"Invalid epoch_id: {data['epoch_id']}")
         
         report = MonitoringReport(**init_fields)
         

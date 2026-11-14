@@ -1229,7 +1229,7 @@ async def _process_single_report(payload: dict, sender_id: str) -> dict:
         # Early dedup lookup before signature verification and parsing
         if epoch_manager:
             dedup_key = epoch_manager.get_dedup_key(payload)
-            if dedup_key in epoch_manager.seen_reports:
+            if dedup_key and dedup_key in epoch_manager.seen_reports:
                 logger.info(f"Early dedup drop for {node_address}, epoch {dedup_key[0]}")
                 return {
                     "status": "duplicate",
@@ -1238,7 +1238,11 @@ async def _process_single_report(payload: dict, sender_id: str) -> dict:
                 }
 
         # Convert payload to MonitoringReport
-        report = ReportVerifier.from_dict(payload)
+        try:
+            report = ReportVerifier.from_dict(payload)
+        except ValueError as e:
+            logger.warning(f"Validation error for {node_address}: {e}")
+            return {"status": "rejected", "reason": str(e), "code": 400}
 
         # Verify signature
         try:
@@ -1271,11 +1275,15 @@ async def receive_peer_report(payload: dict, request: Request):
     """
     Receive single signed monitoring report from peer node
     """
+    if "epoch_id" not in payload or payload.get("epoch_id") is None:
+        raise HTTPException(status_code=400, detail="missing or null epoch_id")
     sender_id = request.headers.get("X-Node-ID", "unknown")
     payload["received_from"] = sender_id
     res = await _process_single_report(payload, sender_id)
     if res.get("status") == "banned":
         raise HTTPException(status_code=403, detail="node is banned")
+    if res.get("status") == "rejected" and res.get("code") == 400:
+        raise HTTPException(status_code=400, detail=res.get("reason", "bad request"))
     return res
 
 @app.post("/reports/batch")

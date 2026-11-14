@@ -291,40 +291,47 @@ class TestReceiverDedup(unittest.TestCase):
             self.assertTrue(added_std)
             self.assertIn(main_key_std, em.seen_reports)
 
-            # Case 2: Payload with epoch_id completely missing
+            # Case 2: Payload with epoch_id completely missing -> rejected (400)
             payload_no_epoch = self._create_signed_report(epoch_id=curr, url="https://parity2.example.com")
             del payload_no_epoch["epoch_id"]
             early_key_no_epoch = em.get_dedup_key(payload_no_epoch)
-            self.assertEqual(early_key_no_epoch[0], curr, "Missing epoch_id must default to current epoch")
+            self.assertIsNone(early_key_no_epoch, "Missing epoch_id must return None for dedup key")
 
             added_no_epoch = loop.run_until_complete(em.add_report(payload_no_epoch, is_own=False))
-            self.assertTrue(added_no_epoch)
-            self.assertIn(early_key_no_epoch, em.seen_reports, "add_report must record identical key for missing epoch_id")
+            self.assertFalse(added_no_epoch, "add_report must reject report with missing epoch_id")
 
-            # Case 3: Payload with epoch_id explicitly set to None
+            with self.assertRaises(ValueError):
+                ReportVerifier.from_dict(payload_no_epoch)
+
+            # Case 3: Payload with epoch_id explicitly set to None -> rejected (400)
             payload_none_epoch = self._create_signed_report(epoch_id=curr, url="https://parity3.example.com")
             payload_none_epoch["epoch_id"] = None
             early_key_none = em.get_dedup_key(payload_none_epoch)
-            self.assertEqual(early_key_none[0], curr, "epoch_id=None must default to current epoch")
+            self.assertIsNone(early_key_none, "None epoch_id must return None for dedup key")
 
             added_none = loop.run_until_complete(em.add_report(payload_none_epoch, is_own=False))
-            self.assertTrue(added_none)
-            self.assertIn(early_key_none, em.seen_reports, "add_report must record identical key for None epoch_id")
+            self.assertFalse(added_none, "add_report must reject report with None epoch_id")
 
-            # Case 4: End-to-end via FastAPI client when epoch_id is missing from payload
-            payload_e2e_missing = self._create_signed_report(epoch_id=curr, url="https://parity-e2e.example.com")
-            del payload_e2e_missing["epoch_id"]
-            expected_key = em.get_dedup_key(payload_e2e_missing)
+            with self.assertRaises(ValueError):
+                ReportVerifier.from_dict(payload_none_epoch)
 
-            # First post to /report: must succeed and add key to seen_reports
-            resp1 = client.post("/report", json=payload_e2e_missing, headers={"X-Node-ID": self.node_id})
+            # Case 4: End-to-end via FastAPI client when epoch_id is missing/None from payload -> 400
+            resp_missing = client.post("/report", json=payload_no_epoch, headers={"X-Node-ID": self.node_id})
+            self.assertEqual(resp_missing.status_code, 400, "Missing epoch_id must be rejected with 400")
+
+            resp_none = client.post("/report", json=payload_none_epoch, headers={"X-Node-ID": self.node_id})
+            self.assertEqual(resp_none.status_code, 400, "None epoch_id must be rejected with 400")
+
+            # Case 5: End-to-end valid report succeeds and duplicate drops
+            payload_valid = self._create_signed_report(epoch_id=curr, url="https://parity-e2e.example.com")
+            valid_key = em.get_dedup_key(payload_valid)
+            resp1 = client.post("/report", json=payload_valid, headers={"X-Node-ID": self.node_id})
             self.assertEqual(resp1.status_code, 200)
             self.assertEqual(resp1.json().get("status"), "accepted")
-            self.assertIn(expected_key, em.seen_reports)
+            self.assertIn(valid_key, em.seen_reports)
 
-            # Second post to /report: early dedup must match the key in seen_reports and drop it
             with patch.object(ReportVerifier, "verify", side_effect=AssertionError("verify() should NOT be called")):
-                resp2 = client.post("/report", json=payload_e2e_missing, headers={"X-Node-ID": self.node_id})
+                resp2 = client.post("/report", json=payload_valid, headers={"X-Node-ID": self.node_id})
                 self.assertEqual(resp2.status_code, 200)
                 self.assertEqual(resp2.json().get("status"), "duplicate")
                 self.assertEqual(resp2.json().get("message"), "duplicate report dropped")

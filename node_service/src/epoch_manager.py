@@ -517,10 +517,15 @@ class EpochManager:
             logger.error(f"Error verifying report signature: {e}")
             return False
     
-    def get_dedup_key(self, report: Dict) -> tuple:
-        """Construct canonical deduplication tuple (epoch, sender, url, sig_hash)."""
+    def get_dedup_key(self, report: Dict) -> Optional[tuple]:
+        """Construct canonical deduplication tuple (epoch, sender, url, sig_hash). Returns None if epoch_id missing or null."""
         raw_epoch = report.get("epoch_id")
-        epoch_id = int(raw_epoch) if raw_epoch is not None else self.get_current_epoch()
+        if raw_epoch is None:
+            return None
+        try:
+            epoch_id = int(raw_epoch)
+        except (ValueError, TypeError):
+            return None
         sender = report.get("node_address") or report.get("node_id") or report.get("sender") or "unknown"
         url = report.get("url", "")
         sig = report.get("signature") or report.get("report_hash") or ""
@@ -570,7 +575,14 @@ class EpochManager:
         
         current_epoch = self.get_current_epoch()
         raw_epoch = report.get("epoch_id")
-        epoch_id = int(raw_epoch) if raw_epoch is not None else current_epoch
+        if raw_epoch is None:
+            logger.warning(f"Rejected report from {report.get('node_address', 'unknown')}: missing or null epoch_id")
+            return False
+        try:
+            epoch_id = int(raw_epoch)
+        except (ValueError, TypeError):
+            logger.warning(f"Rejected report from {report.get('node_address', 'unknown')}: invalid epoch_id {raw_epoch}")
+            return False
         
         # Epoch-window check: reject reports outside [current - EPOCH_WINDOW_SIZE, current + 1]
         if epoch_id > (current_epoch + 1) or epoch_id < (current_epoch - EPOCH_WINDOW_SIZE):
@@ -581,6 +593,8 @@ class EpochManager:
             return False
 
         dedup_key = self.get_dedup_key(report)
+        if not dedup_key:
+            return False
 
         if dedup_key in self.seen_reports:
             logger.info(f"Duplicate report dropped for key {dedup_key}")
