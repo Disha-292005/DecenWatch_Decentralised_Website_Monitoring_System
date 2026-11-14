@@ -1,0 +1,95 @@
+{
+  "timestamp": 1794583026.7073202,
+  "features": [
+    "avg_latency",
+    "latency_var",
+    "std_latency",
+    "skewness",
+    "kurtosis",
+    "p95_latency",
+    "max_latency",
+    "failure_rate",
+    "peer_agreement_rate",
+    "ssl_accuracy",
+    "avg_rt_error",
+    "report_consistency",
+    "sudden_change_score",
+    "rt_consistency",
+    "max_url_disagreement",
+    "verdict_flip_frequency"
+  ],
+  "fit_seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013
+  ],
+  "val_seeds": [
+    1014,
+    1015,
+    1016,
+    1017,
+    1018,
+    1019
+  ],
+  "calibrator_comparison": [
+    {
+      "Training Set": "Held-out (No Collusion / Adaptive)",
+      "Calibrator": "Standard Isotonic",
+      "ROC-AUC": 0.9399047635178093,
+      "Brier Score": 0.033530072836561654,
+      "Distinct Output Levels": 30,
+      "Max Plateau Width (prob space)": 0.27127127127127165
+    },
+    {
+      "Training Set": "Held-out (No Collusion / Adaptive)",
+      "Calibrator": "Platt Scaling",
+      "ROC-AUC": 0.9381942841232702,
+      "Brier Score": 0.035762331395897975,
+      "Distinct Output Levels": 2189,
+      "Max Plateau Width (prob space)": 0.0
+    },
+    {
+      "Training Set": "Held-out (No Collusion / Adaptive)",
+      "Calibrator": "Smoothed Isotonic",
+      "ROC-AUC": 0.9381942841232702,
+      "Brier Score": 0.033819237870868185,
+      "Distinct Output Levels": 618,
+      "Max Plateau Width (prob space)": 0.2692692692692697
+    },
+    {
+      "Training Set": "Included (All Attacks in Train)",
+      "Calibrator": "Standard Isotonic",
+      "ROC-AUC": 0.9515828079191073,
+      "Brier Score": 0.02811250380483921,
+      "Distinct Output Levels": 25,
+      "Max Plateau Width (prob space)": 0.3713713713713695
+    },
+    {
+      "Training Set": "Included (All Attacks in Train)",
+      "Calibrator": "Platt Scaling",
+      "ROC-AUC": 0.9497420158855655,
+      "Brier Score": 0.0313845416905173,
+      "Distinct Output Levels": 2155,
+      "Max Plateau Width (prob space)": 0.0
+    },
+    {
+      "Training Set": "Included (All Attacks in Train)",
+      "Calibrator": "Smoothed Isotonic",
+      "ROC-AUC": 0.9497420158855655,
+      "Brier Score": 0.028229176258465428,
+      "Distinct Output Levels": 458,
+      "Max Plateau Width (prob space)": 0.36936936936936754
+    }
+  ]
+}

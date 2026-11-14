@@ -1,0 +1,76 @@
+{
+  "/report": {
+    "endpoint": "/report",
+    "batch_size": 1,
+    "throughput_rep_s": 61.617233008603755,
+    "p50_ms": 15.26265000575222,
+    "p95_ms": 17.635389984934587,
+    "p99_ms": 22.316587025416055,
+    "requests_per_rep": 1.0,
+    "bytes_per_rep": 570.7,
+    "cpu_pct": 40.6,
+    "label": "NON-RL"
+  },
+  "/reports/batch": {
+    "1": {
+      "endpoint": "/reports/batch",
+      "batch_size": 1,
+      "throughput_rep_s": 64.83219854765792,
+      "p50_ms": 14.885650016367435,
+      "p95_ms": 16.859519967692904,
+      "p99_ms": 24.04674599238205,
+      "requests_per_rep": 1.0,
+      "bytes_per_rep": 641.755,
+      "cpu_pct": 52.5,
+      "label": "NON-RL"
+    },
+    "5": {
+      "endpoint": "/reports/batch",
+      "batch_size": 5,
+      "throughput_rep_s": 60.79296027287862,
+      "p50_ms": 12.44524999638088,
+      "p95_ms": 14.70075299381269,
+      "p99_ms": 153.83267999859527,
+      "requests_per_rep": 0.2,
+      "bytes_per_rep": 586.535,
+      "cpu_pct": 32.9,
+      "label": "NON-RL"
+    },
+    "10": {
+      "endpoint": "/reports/batch",
+      "batch_size": 10,
+      "throughput_rep_s": 79.86234925355073,
+      "p50_ms": 12.52402999671176,
+      "p95_ms": 13.370912000245855,
+      "p99_ms": 14.75434000021778,
+      "requests_per_rep": 0.1,
+      "bytes_per_rep": 579.77,
+      "cpu_pct": 41.6,
+      "label": "NON-RL"
+    },
+    "20": {
+      "endpoint": "/reports/batch",
+      "batch_size": 20,
+      "throughput_rep_s": 60.059991523366804,
+      "p50_ms": 12.595130001136567,
+      "p95_ms": 53.054800000973046,
+      "p99_ms": 53.054800000973046,
+      "requests_per_rep": 0.05,
+      "bytes_per_rep": 576.185,
+      "cpu_pct": 32.4,
+      "label": "NON-RL"
+    },
+    "50": {
+      "endpoint": "/reports/batch",
+      "batch_size": 50,
+      "throughput_rep_s": 72.48737799008548,
+      "p50_ms": 12.068030000082217,
+      "p95_ms": 27.943530000047758,
+      "p99_ms": 27.943530000047758,
+      "requests_per_rep": 0.02,
+      "bytes_per_rep": 574.212,
+      "cpu_pct": 34.2,
+      "label": "NON-RL"
+    }
+  }
+}

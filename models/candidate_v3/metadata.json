@@ -1,0 +1,57 @@
+{
+  "timestamp": 1794592761.3721502,
+  "features": [
+    "rel_node_latency",
+    "rel_node_latency_std",
+    "rel_node_latency_p95",
+    "rel_node_latency_max",
+    "rel_node_sudden_change",
+    "rel_peer_latency",
+    "rel_peer_latency_max",
+    "rel_peer_latency_std",
+    "failure_rate",
+    "peer_agreement_rate",
+    "max_url_disagreement",
+    "verdict_flip_frequency"
+  ],
+  "fit_seeds": [
+    1000,
+    1001,
+    1002,
+    1003,
+    1004,
+    1005,
+    1006,
+    1007,
+    1008,
+    1009,
+    1010,
+    1011,
+    1012,
+    1013
+  ],
+  "val_seeds": [
+    1014,
+    1015,
+    1016,
+    1017,
+    1018,
+    1019
+  ],
+  "val_auc": 0.9857459770745577,
+  "val_brier": 0.013813954955125624,
+  "feature_importances": {
+    "rel_node_latency": 0.0276308044602497,
+    "rel_node_latency_std": 0.010411423990037869,
+    "rel_node_latency_p95": 0.026962037514148635,
+    "rel_node_latency_max": 0.009245229882297307,
+    "rel_node_sudden_change": 0.004285998729535649,
+    "rel_peer_latency": 0.1475218758138504,
+    "rel_peer_latency_max": 0.039160694218542465,
+    "rel_peer_latency_std": 0.010226293960224848,
+    "failure_rate": 0.23937895116966634,
+    "peer_agreement_rate": 0.22610056070441636,
+    "max_url_disagreement": 0.15900319343379565,
+    "verdict_flip_frequency": 0.1000729361232348
+  }
+}

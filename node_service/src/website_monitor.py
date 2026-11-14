@@ -87,6 +87,29 @@ def set_node_id(node_id: str):
     logger.info(f"WebsiteMonitor initialized with node_id: {MY_NODE_ID}")
     logger.info(f"Node public key: {NODE_SIGNER.public_key_hex[:16]}...")
 
+_CACHED_MODEL_HASH = None
+
+def get_candidate_model_hash() -> str:
+    global _CACHED_MODEL_HASH
+    if _CACHED_MODEL_HASH is not None:
+        return _CACHED_MODEL_HASH
+    for base in [
+        os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'models', 'candidate_v3')),
+        os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'models', 'candidate_v3')),
+        os.path.abspath(os.path.join(os.getcwd(), 'models', 'candidate_v3'))
+    ]:
+        m_file = os.path.join(base, 'model_v3.joblib')
+        c_file = os.path.join(base, 'calibrator_v3.joblib')
+        if os.path.isfile(m_file) and os.path.isfile(c_file):
+            try:
+                h = hashlib.sha256(open(m_file, 'rb').read() + open(c_file, 'rb').read()).hexdigest()
+                _CACHED_MODEL_HASH = h
+                return _CACHED_MODEL_HASH
+            except Exception:
+                pass
+    _CACHED_MODEL_HASH = ""
+    return _CACHED_MODEL_HASH
+
 def _build_signed_report(url: str, response_ms: float, status_code: int, 
                         ssl_valid: bool, body: str, is_reachable: bool) -> MonitoringReport:
     """
@@ -110,6 +133,7 @@ def _build_signed_report(url: str, response_ms: float, status_code: int,
     global MY_NODE_ID
     node_address = MY_NODE_ID or f"node_unknown:{os.getpid()}"
     
+    m_hash = get_candidate_model_hash()
     report = MonitoringReport(
         url=url,
         epoch_id=get_current_epoch(),
@@ -119,6 +143,7 @@ def _build_signed_report(url: str, response_ms: float, status_code: int,
         content_hash=content_hash,
         is_reachable=is_reachable,
         node_address=node_address,
+        metadata={"model_hash": m_hash} if m_hash else None
     )
     
     # Sign the report
@@ -314,6 +339,24 @@ class WebsiteMonitor:
 
             logger.info(f"Monitoring completed for {url}: {results['status']} (mode: {role})")
             
+            # Canonical synchronization: set response_ms, status_code, and is_reachable ONCE from final values
+            is_failure = (
+                results['status'] == 'error' or
+                results.get('http_status') == 0 or
+                results.get('http_status') is None or
+                results.get('http_status') >= 400 or
+                results.get('response_time_ms') is None or
+                results.get('response_time_ms') < 0
+            )
+            
+            results['is_reachable'] = not is_failure
+            results['status_code'] = int(results['http_status']) if results.get('http_status') is not None else 0
+            if is_failure:
+                results['response_ms'] = -1.0
+                results['response_time_ms'] = -1.0
+            else:
+                results['response_ms'] = float(results['response_time_ms'])
+
             # Return dict (not MonitoringReport dataclass)
             return results
             
@@ -324,14 +367,18 @@ class WebsiteMonitor:
                 'url': url,
                 'timestamp': datetime.now().isoformat(),
                 'status': 'error',
+                'status_code': 0,
                 'http_status': 0,
-                'response_time_ms': -1,
+                'is_reachable': False,
+                'response_ms': -1.0,
+                'response_time_ms': -1.0,
                 'ssl_valid': False,
                 'dns_resolution_time_ms': None,
                 'content': '',
                 'content_hash': '',
                 'total_time_ms': (time.time() - start_time) * 1000,
-                'error': str(e)
+                'error': str(e),
+                'node_mode': role
             }
 
     def set_node_mode(self, mode: str):
@@ -490,6 +537,7 @@ class WebsiteMonitor:
         content_hash = self._calculate_content_hash(body) if body else ""
         
         # Create report
+        m_hash = get_candidate_model_hash()
         report = MonitoringReport(
             url=url,
             response_ms=response_ms,
@@ -499,7 +547,8 @@ class WebsiteMonitor:
             is_reachable=is_reachable,
             epoch_id=current_epoch(),
             timestamp=time.time(),
-            node_address=self.node_id or MY_NODE_ID or "unknown"
+            node_address=self.node_id or MY_NODE_ID or "unknown",
+            metadata={"model_hash": m_hash} if m_hash else None
         )
         
         # Sign the report

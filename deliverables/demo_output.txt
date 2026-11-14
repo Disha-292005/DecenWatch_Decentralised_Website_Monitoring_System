@@ -1,0 +1,40 @@
+﻿================================================================================
+DECENWATCH CONSENSUS & CANDIDATE V3 SHADOW MODE DEMONSTRATION
+Topology: 20 nodes | 60 epochs | epoch_duration=5s
+================================================================================
+  Progress: epoch 20/60 (4.7 epochs/sec, 4.3s)
+  Progress: epoch 40/60 (4.5 epochs/sec, 8.9s)
+  Progress: epoch 60/60 (4.2 epochs/sec, 14.5s)
+
+Completed 60 epochs across 20 nodes in 14.46s.
+
+===================================================================================================================
+DEMO RESULTS: COMPACT PER-ROLE PERFORMANCE SUMMARY
+===================================================================================================================
+Role                 | Nodes | Cand v3 Mean | Frac < 0.80  | Hyp Quar Frac  | T_first Quar   | Shipped Mean
+-------------------------------------------------------------------------------------------------------------------
+Honest               | 11    | 0.9937       |       0.61% |         0.00% | Never          | 1.0000      
+Flaky                | 3     | 0.9389       |       3.89% |         1.11% | Epoch 59       | 1.0000      
+Blatant              | 1     | 0.0222       |      98.33% |        96.67% | Epoch 3        | 0.2111      
+Flapping             | 1     | 0.0349       |      96.67% |        95.00% | Epoch 4        | 0.9991      
+Periodic On-Off      | 1     | 0.0863       |      93.33% |        91.67% | Epoch 6        | 1.0000      
+Collusion (Pair)     | 2     | 0.0550       |      95.00% |        93.33% | Epoch 5        | 1.0000      
+Subtle Drift         | 1     | 0.9540       |       1.67% |         0.00% | None (Escaped) | 1.0000      
+-------------------------------------------------------------------------------------------------------------------
+
+HONEST NODE SAFETY AUDIT:
+  - node_1: 0/60 flagged epochs (0.00%)
+  - node_2: 0/60 flagged epochs (0.00%)
+  - node_3: 0/60 flagged epochs (0.00%)
+  - node_4: 0/60 flagged epochs (0.00%)
+  - node_5: 0/60 flagged epochs (0.00%)
+  - node_6: 2/60 flagged epochs (3.33%)
+  - node_7: 1/60 flagged epochs (1.67%)
+  - node_8: 0/60 flagged epochs (0.00%)
+  - node_9: 0/60 flagged epochs (0.00%)
+  - node_10: 1/60 flagged epochs (1.67%)
+  - node_11: 0/60 flagged epochs (0.00%)
+
+Worst Single Honest Node: node_6 with 2/60 flagged epochs (3.33%)
+Worst Single Honest Node Flag Rate: 3.33% (Safe threshold: < 20.00%)
+

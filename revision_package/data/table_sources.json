@@ -1,0 +1,2875 @@
+{
+  "description": "Mapping from Markdown table cell to source CSV file, row, and column for strengthened V1 verification.",
+  "tables": {
+    "[Table abl_design]": {
+      "file": "text/ch5_5.5.12_ablation.md",
+      "source_file": "data/security_ablation_summary.csv",
+      "row_key": "config",
+      "rows": {
+        "A0": {
+          "Active Shards ($k$)": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A0",
+            "col": "shards",
+            "expected": 6
+          }
+        },
+        "A1": {
+          "Active Shards ($k$)": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A1",
+            "col": "shards",
+            "expected": 1
+          }
+        },
+        "A2": {
+          "Active Shards ($k$)": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A2",
+            "col": "shards",
+            "expected": 6
+          }
+        },
+        "A3": {
+          "Active Shards ($k$)": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A3",
+            "col": "shards",
+            "expected": 6
+          }
+        },
+        "A4": {
+          "Active Shards ($k$)": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A4",
+            "col": "shards",
+            "expected": 6
+          }
+        },
+        "A5": {
+          "Active Shards ($k$)": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A5",
+            "col": "shards",
+            "expected": 6
+          }
+        },
+        "A6": {
+          "Active Shards ($k$)": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A6",
+            "col": "shards",
+            "expected": 6
+          }
+        },
+        "A8": {
+          "Active Shards ($k$)": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A8",
+            "col": "shards",
+            "expected": 1
+          }
+        }
+      }
+    },
+    "[Table abl_security]": {
+      "file": "text/ch5_5.5.12_ablation.md",
+      "source_file": "data/security_ablation_summary.csv",
+      "row_key": "config",
+      "rows": {
+        "A0": {
+          "Shards ($k$)": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A0",
+            "col": "shards",
+            "expected": 6
+          },
+          "mean_attack_pct": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A0",
+            "col": "mean_attack_pct",
+            "expected": 0.0
+          },
+          "sd_attack_pct": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A0",
+            "col": "sd_attack_pct",
+            "expected": 0.0
+          },
+          "ci95_lo": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A0",
+            "col": "ci95_lo",
+            "expected": 0.0
+          },
+          "ci95_hi": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A0",
+            "col": "ci95_hi",
+            "expected": 0.0
+          },
+          "mal_leader_epochs_mean": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A0",
+            "col": "mal_leader_epochs_mean",
+            "expected": 0.0
+          },
+          "diff_vs_a0": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A0",
+            "col": "diff_vs_a0",
+            "expected": 0.0
+          },
+          "diff_ci95_lo": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A0",
+            "col": "diff_ci95_lo",
+            "expected": 0.0
+          },
+          "diff_ci95_hi": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A0",
+            "col": "diff_ci95_hi",
+            "expected": 0.0
+          },
+          "paired_t": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A0",
+            "col": "paired_t",
+            "expected": null
+          },
+          "p_holm": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A0",
+            "col": "p_holm",
+            "expected": null
+          }
+        },
+        "A1": {
+          "Shards ($k$)": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A1",
+            "col": "shards",
+            "expected": 1
+          },
+          "mean_attack_pct": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A1",
+            "col": "mean_attack_pct",
+            "expected": 0.0
+          },
+          "sd_attack_pct": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A1",
+            "col": "sd_attack_pct",
+            "expected": 0.0
+          },
+          "ci95_lo": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A1",
+            "col": "ci95_lo",
+            "expected": 0.0
+          },
+          "ci95_hi": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A1",
+            "col": "ci95_hi",
+            "expected": 0.0
+          },
+          "mal_leader_epochs_mean": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A1",
+            "col": "mal_leader_epochs_mean",
+            "expected": 0.0
+          },
+          "diff_vs_a0": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A1",
+            "col": "diff_vs_a0",
+            "expected": 0.0
+          },
+          "diff_ci95_lo": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A1",
+            "col": "diff_ci95_lo",
+            "expected": 0.0
+          },
+          "diff_ci95_hi": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A1",
+            "col": "diff_ci95_hi",
+            "expected": 0.0
+          },
+          "paired_t": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A1",
+            "col": "paired_t",
+            "expected": null
+          },
+          "p_holm": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A1",
+            "col": "p_holm",
+            "expected": null
+          }
+        },
+        "A2": {
+          "Shards ($k$)": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A2",
+            "col": "shards",
+            "expected": 6
+          },
+          "mean_attack_pct": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A2",
+            "col": "mean_attack_pct",
+            "expected": 2.0
+          },
+          "sd_attack_pct": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A2",
+            "col": "sd_attack_pct",
+            "expected": 1.83
+          },
+          "ci95_lo": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A2",
+            "col": "ci95_lo",
+            "expected": -0.27
+          },
+          "ci95_hi": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A2",
+            "col": "ci95_hi",
+            "expected": 4.27
+          },
+          "mal_leader_epochs_mean": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A2",
+            "col": "mal_leader_epochs_mean",
+            "expected": 0.6
+          },
+          "diff_vs_a0": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A2",
+            "col": "diff_vs_a0",
+            "expected": 2.0
+          },
+          "diff_ci95_lo": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A2",
+            "col": "diff_ci95_lo",
+            "expected": -0.27
+          },
+          "diff_ci95_hi": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A2",
+            "col": "diff_ci95_hi",
+            "expected": 4.27
+          },
+          "paired_t": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A2",
+            "col": "paired_t",
+            "expected": 2.45
+          },
+          "p_holm": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A2",
+            "col": "p_holm",
+            "expected": 0.21145
+          }
+        },
+        "A3": {
+          "Shards ($k$)": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A3",
+            "col": "shards",
+            "expected": 6
+          },
+          "mean_attack_pct": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A3",
+            "col": "mean_attack_pct",
+            "expected": 71.33
+          },
+          "sd_attack_pct": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A3",
+            "col": "sd_attack_pct",
+            "expected": 8.03
+          },
+          "ci95_lo": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A3",
+            "col": "ci95_lo",
+            "expected": 61.37
+          },
+          "ci95_hi": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A3",
+            "col": "ci95_hi",
+            "expected": 81.3
+          },
+          "mal_leader_epochs_mean": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A3",
+            "col": "mal_leader_epochs_mean",
+            "expected": 21.4
+          },
+          "diff_vs_a0": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A3",
+            "col": "diff_vs_a0",
+            "expected": 71.33
+          },
+          "diff_ci95_lo": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A3",
+            "col": "diff_ci95_lo",
+            "expected": 61.37
+          },
+          "diff_ci95_hi": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A3",
+            "col": "diff_ci95_hi",
+            "expected": 81.3
+          },
+          "paired_t": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A3",
+            "col": "paired_t",
+            "expected": 19.87
+          },
+          "p_holm": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A3",
+            "col": "p_holm",
+            "expected": 0.00018
+          }
+        },
+        "A4": {
+          "Shards ($k$)": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A4",
+            "col": "shards",
+            "expected": 6
+          },
+          "mean_attack_pct": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A4",
+            "col": "mean_attack_pct",
+            "expected": 77.33
+          },
+          "sd_attack_pct": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A4",
+            "col": "sd_attack_pct",
+            "expected": 8.63
+          },
+          "ci95_lo": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A4",
+            "col": "ci95_lo",
+            "expected": 66.62
+          },
+          "ci95_hi": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A4",
+            "col": "ci95_hi",
+            "expected": 88.05
+          },
+          "mal_leader_epochs_mean": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A4",
+            "col": "mal_leader_epochs_mean",
+            "expected": 23.2
+          },
+          "diff_vs_a0": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A4",
+            "col": "diff_vs_a0",
+            "expected": 77.33
+          },
+          "diff_ci95_lo": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A4",
+            "col": "diff_ci95_lo",
+            "expected": 66.62
+          },
+          "diff_ci95_hi": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A4",
+            "col": "diff_ci95_hi",
+            "expected": 88.05
+          },
+          "paired_t": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A4",
+            "col": "paired_t",
+            "expected": 20.04
+          },
+          "p_holm": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A4",
+            "col": "p_holm",
+            "expected": 0.00018
+          }
+        },
+        "A5": {
+          "Shards ($k$)": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A5",
+            "col": "shards",
+            "expected": 6
+          },
+          "mean_attack_pct": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A5",
+            "col": "mean_attack_pct",
+            "expected": 0.0
+          },
+          "sd_attack_pct": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A5",
+            "col": "sd_attack_pct",
+            "expected": 0.0
+          },
+          "ci95_lo": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A5",
+            "col": "ci95_lo",
+            "expected": 0.0
+          },
+          "ci95_hi": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A5",
+            "col": "ci95_hi",
+            "expected": 0.0
+          },
+          "mal_leader_epochs_mean": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A5",
+            "col": "mal_leader_epochs_mean",
+            "expected": 0.0
+          },
+          "diff_vs_a0": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A5",
+            "col": "diff_vs_a0",
+            "expected": 0.0
+          },
+          "diff_ci95_lo": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A5",
+            "col": "diff_ci95_lo",
+            "expected": 0.0
+          },
+          "diff_ci95_hi": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A5",
+            "col": "diff_ci95_hi",
+            "expected": 0.0
+          },
+          "paired_t": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A5",
+            "col": "paired_t",
+            "expected": null
+          },
+          "p_holm": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A5",
+            "col": "p_holm",
+            "expected": null
+          }
+        },
+        "A6": {
+          "Shards ($k$)": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A6",
+            "col": "shards",
+            "expected": 6
+          },
+          "mean_attack_pct": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A6",
+            "col": "mean_attack_pct",
+            "expected": 0.67
+          },
+          "sd_attack_pct": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A6",
+            "col": "sd_attack_pct",
+            "expected": 1.49
+          },
+          "ci95_lo": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A6",
+            "col": "ci95_lo",
+            "expected": -1.18
+          },
+          "ci95_hi": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A6",
+            "col": "ci95_hi",
+            "expected": 2.52
+          },
+          "mal_leader_epochs_mean": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A6",
+            "col": "mal_leader_epochs_mean",
+            "expected": 0.2
+          },
+          "diff_vs_a0": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A6",
+            "col": "diff_vs_a0",
+            "expected": 0.67
+          },
+          "diff_ci95_lo": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A6",
+            "col": "diff_ci95_lo",
+            "expected": -1.18
+          },
+          "diff_ci95_hi": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A6",
+            "col": "diff_ci95_hi",
+            "expected": 2.52
+          },
+          "paired_t": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A6",
+            "col": "paired_t",
+            "expected": 1.0
+          },
+          "p_holm": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A6",
+            "col": "p_holm",
+            "expected": 0.7478
+          }
+        },
+        "A8": {
+          "Shards ($k$)": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A8",
+            "col": "shards",
+            "expected": 1
+          },
+          "mean_attack_pct": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A8",
+            "col": "mean_attack_pct",
+            "expected": 16.0
+          },
+          "sd_attack_pct": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A8",
+            "col": "sd_attack_pct",
+            "expected": 7.6
+          },
+          "ci95_lo": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A8",
+            "col": "ci95_lo",
+            "expected": 6.56
+          },
+          "ci95_hi": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A8",
+            "col": "ci95_hi",
+            "expected": 25.44
+          },
+          "mal_leader_epochs_mean": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A8",
+            "col": "mal_leader_epochs_mean",
+            "expected": 4.8
+          },
+          "diff_vs_a0": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A8",
+            "col": "diff_vs_a0",
+            "expected": 16.0
+          },
+          "diff_ci95_lo": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A8",
+            "col": "diff_ci95_lo",
+            "expected": 6.56
+          },
+          "diff_ci95_hi": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A8",
+            "col": "diff_ci95_hi",
+            "expected": 25.44
+          },
+          "paired_t": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A8",
+            "col": "paired_t",
+            "expected": 4.71
+          },
+          "p_holm": {
+            "csv_file": "data/security_ablation_summary.csv",
+            "row": "A8",
+            "col": "p_holm",
+            "expected": 0.00926
+          }
+        }
+      }
+    },
+    "[Table abl_p2_sweep]": {
+      "file": "text/ch5_5.5.12_ablation.md",
+      "source_file": "data/security_p2_summary.csv",
+      "row_key": "f",
+      "rows": {
+        "0.00": {
+          "expected_k6": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.00",
+            "col": "1-(1-f)^6",
+            "expected": 0.0
+          },
+          "a3_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_mean",
+            "expected": 0.0
+          },
+          "a3_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_sd",
+            "expected": 0.0
+          },
+          "a3_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "diff",
+            "expected": 0.0
+          },
+          "a0_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_mean",
+            "expected": 0.0
+          },
+          "a0_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_sd",
+            "expected": 0.0
+          },
+          "expected_k1": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.00",
+            "col": "1-(1-f)^1",
+            "expected": 0.0
+          },
+          "a8_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_mean",
+            "expected": 0.0
+          },
+          "a8_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_sd",
+            "expected": 0.0
+          },
+          "a8_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "diff",
+            "expected": 0.0
+          },
+          "a1_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_mean",
+            "expected": 0.0
+          },
+          "a1_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_sd",
+            "expected": 0.0
+          }
+        },
+        "0.10": {
+          "expected_k6": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.10",
+            "col": "1-(1-f)^6",
+            "expected": 46.86
+          },
+          "a3_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_mean",
+            "expected": 37.78
+          },
+          "a3_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_sd",
+            "expected": 5.09
+          },
+          "a3_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "diff",
+            "expected": -9.08
+          },
+          "a0_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_mean",
+            "expected": 0.0
+          },
+          "a0_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_sd",
+            "expected": 0.0
+          },
+          "expected_k1": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.10",
+            "col": "1-(1-f)^1",
+            "expected": 10.0
+          },
+          "a8_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_mean",
+            "expected": 7.78
+          },
+          "a8_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_sd",
+            "expected": 5.09
+          },
+          "a8_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "diff",
+            "expected": -2.22
+          },
+          "a1_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_mean",
+            "expected": 0.0
+          },
+          "a1_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_sd",
+            "expected": 0.0
+          }
+        },
+        "0.30": {
+          "expected_k6": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.30",
+            "col": "1-(1-f)^6",
+            "expected": 88.24
+          },
+          "a3_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_mean",
+            "expected": 83.33
+          },
+          "a3_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_sd",
+            "expected": 3.33
+          },
+          "a3_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "diff",
+            "expected": -4.9
+          },
+          "a0_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_mean",
+            "expected": 2.22
+          },
+          "a0_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_sd",
+            "expected": 1.92
+          },
+          "expected_k1": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.30",
+            "col": "1-(1-f)^1",
+            "expected": 30.0
+          },
+          "a8_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_mean",
+            "expected": 32.22
+          },
+          "a8_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_sd",
+            "expected": 5.09
+          },
+          "a8_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "diff",
+            "expected": 2.22
+          },
+          "a1_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_mean",
+            "expected": 1.11
+          },
+          "a1_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_sd",
+            "expected": 1.92
+          }
+        },
+        "0.40": {
+          "expected_k6": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.40",
+            "col": "1-(1-f)^6",
+            "expected": 95.33
+          },
+          "a3_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_mean",
+            "expected": 91.11
+          },
+          "a3_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_sd",
+            "expected": 1.92
+          },
+          "a3_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "diff",
+            "expected": -4.22
+          },
+          "a0_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_mean",
+            "expected": 3.33
+          },
+          "a0_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_sd",
+            "expected": 0.0
+          },
+          "expected_k1": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.40",
+            "col": "1-(1-f)^1",
+            "expected": 40.0
+          },
+          "a8_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_mean",
+            "expected": 41.11
+          },
+          "a8_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_sd",
+            "expected": 5.09
+          },
+          "a8_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "diff",
+            "expected": 1.11
+          },
+          "a1_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_mean",
+            "expected": 0.0
+          },
+          "a1_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_sd",
+            "expected": 0.0
+          }
+        },
+        "0.50": {
+          "expected_k6": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.50",
+            "col": "1-(1-f)^6",
+            "expected": 98.44
+          },
+          "a3_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_mean",
+            "expected": 96.67
+          },
+          "a3_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "attack_pct_sd",
+            "expected": 3.33
+          },
+          "a3_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A3",
+            "col": "diff",
+            "expected": -1.77
+          },
+          "a0_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_mean",
+            "expected": 3.33
+          },
+          "a0_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A0",
+            "col": "attack_pct_sd",
+            "expected": 0.0
+          },
+          "expected_k1": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "f=0.50",
+            "col": "1-(1-f)^1",
+            "expected": 50.0
+          },
+          "a8_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_mean",
+            "expected": 53.33
+          },
+          "a8_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "attack_pct_sd",
+            "expected": 3.33
+          },
+          "a8_minus_exp": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A8",
+            "col": "diff",
+            "expected": 3.33
+          },
+          "a1_mean": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_mean",
+            "expected": 1.11
+          },
+          "a1_sd": {
+            "csv_file": "data/security_p2_summary.csv",
+            "row": "A1",
+            "col": "attack_pct_sd",
+            "expected": 1.92
+          }
+        }
+      }
+    },
+    "[Table abl_participation]": {
+      "file": "text/ch5_5.5.12_ablation.md",
+      "source_file": "data/mitigation_metrics_summary.csv",
+      "row_key": "config",
+      "rows": {
+        "A0": {
+          "mal_participation_mean": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A0",
+            "col": "mal_participation_mean",
+            "expected": 2.8
+          },
+          "mal_participation_sd": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A0",
+            "col": "mal_participation_sd",
+            "expected": 0.84
+          },
+          "mal_participation_ci_lo": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A0",
+            "col": "mal_participation_ci_lo",
+            "expected": 1.76
+          },
+          "mal_participation_ci_hi": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A0",
+            "col": "mal_participation_ci_hi",
+            "expected": 3.84
+          },
+          "honest_penalty_mean": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A0",
+            "col": "honest_penalty_mean",
+            "expected": 0.0
+          }
+        },
+        "A1": {
+          "mal_participation_mean": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A1",
+            "col": "mal_participation_mean",
+            "expected": 2.8
+          },
+          "mal_participation_sd": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A1",
+            "col": "mal_participation_sd",
+            "expected": 0.84
+          },
+          "mal_participation_ci_lo": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A1",
+            "col": "mal_participation_ci_lo",
+            "expected": 1.76
+          },
+          "mal_participation_ci_hi": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A1",
+            "col": "mal_participation_ci_hi",
+            "expected": 3.84
+          },
+          "honest_penalty_mean": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A1",
+            "col": "honest_penalty_mean",
+            "expected": 0.0
+          }
+        },
+        "A2": {
+          "mal_participation_mean": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A2",
+            "col": "mal_participation_mean",
+            "expected": 2.8
+          },
+          "mal_participation_sd": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A2",
+            "col": "mal_participation_sd",
+            "expected": 0.84
+          },
+          "mal_participation_ci_lo": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A2",
+            "col": "mal_participation_ci_lo",
+            "expected": 1.76
+          },
+          "mal_participation_ci_hi": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A2",
+            "col": "mal_participation_ci_hi",
+            "expected": 3.84
+          },
+          "honest_penalty_mean": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A2",
+            "col": "honest_penalty_mean",
+            "expected": 0.0
+          }
+        },
+        "A3": {
+          "mal_participation_mean": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A3",
+            "col": "mal_participation_mean",
+            "expected": 2.8
+          },
+          "mal_participation_sd": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A3",
+            "col": "mal_participation_sd",
+            "expected": 0.84
+          },
+          "mal_participation_ci_lo": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A3",
+            "col": "mal_participation_ci_lo",
+            "expected": 1.76
+          },
+          "mal_participation_ci_hi": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A3",
+            "col": "mal_participation_ci_hi",
+            "expected": 3.84
+          },
+          "honest_penalty_mean": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A3",
+            "col": "honest_penalty_mean",
+            "expected": 0.0
+          }
+        },
+        "A4": {
+          "mal_participation_mean": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A4",
+            "col": "mal_participation_mean",
+            "expected": 100.0
+          },
+          "mal_participation_sd": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A4",
+            "col": "mal_participation_sd",
+            "expected": 0.0
+          },
+          "mal_participation_ci_lo": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A4",
+            "col": "mal_participation_ci_lo",
+            "expected": 100.0
+          },
+          "mal_participation_ci_hi": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A4",
+            "col": "mal_participation_ci_hi",
+            "expected": 100.0
+          },
+          "honest_penalty_mean": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A4",
+            "col": "honest_penalty_mean",
+            "expected": 0.0
+          }
+        },
+        "A5": {
+          "mal_participation_mean": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A5",
+            "col": "mal_participation_mean",
+            "expected": 100.0
+          },
+          "mal_participation_sd": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A5",
+            "col": "mal_participation_sd",
+            "expected": 0.0
+          },
+          "mal_participation_ci_lo": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A5",
+            "col": "mal_participation_ci_lo",
+            "expected": 100.0
+          },
+          "mal_participation_ci_hi": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A5",
+            "col": "mal_participation_ci_hi",
+            "expected": 100.0
+          },
+          "honest_penalty_mean": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A5",
+            "col": "honest_penalty_mean",
+            "expected": 0.0
+          }
+        },
+        "A6": {
+          "mal_participation_mean": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A6",
+            "col": "mal_participation_mean",
+            "expected": 0.8
+          },
+          "mal_participation_sd": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A6",
+            "col": "mal_participation_sd",
+            "expected": 0.84
+          },
+          "mal_participation_ci_lo": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A6",
+            "col": "mal_participation_ci_lo",
+            "expected": -0.24
+          },
+          "mal_participation_ci_hi": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A6",
+            "col": "mal_participation_ci_hi",
+            "expected": 1.84
+          },
+          "honest_penalty_mean": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A6",
+            "col": "honest_penalty_mean",
+            "expected": 0.0
+          }
+        },
+        "A8": {
+          "mal_participation_mean": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A8",
+            "col": "mal_participation_mean",
+            "expected": 100.0
+          },
+          "mal_participation_sd": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A8",
+            "col": "mal_participation_sd",
+            "expected": 0.0
+          },
+          "mal_participation_ci_lo": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A8",
+            "col": "mal_participation_ci_lo",
+            "expected": 100.0
+          },
+          "mal_participation_ci_hi": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A8",
+            "col": "mal_participation_ci_hi",
+            "expected": 100.0
+          },
+          "honest_penalty_mean": {
+            "csv_file": "data/mitigation_metrics_summary.csv",
+            "row": "A8",
+            "col": "honest_penalty_mean",
+            "expected": 0.0
+          }
+        }
+      }
+    },
+    "[Table abl_overhead]": {
+      "file": "text/ch5_5.5.12_ablation.md",
+      "source_file": "data/component_timing_summary.csv",
+      "row_key": "component",
+      "rows": {
+        "ML Scoring": {
+          "mean_time_ms": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "ML Scoring",
+            "col": "mean_time_ms",
+            "expected": 52.82
+          },
+          "time_ci95_lo": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "ML Scoring",
+            "col": "time_ci95_lo",
+            "expected": 52.54
+          },
+          "time_ci95_hi": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "ML Scoring",
+            "col": "time_ci95_hi",
+            "expected": 53.09
+          },
+          "share_of_compute_pct": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "ML Scoring",
+            "col": "mean_time_ms / sum",
+            "expected": 99.88
+          }
+        },
+        "Shard Assignment": {
+          "mean_time_ms": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "Shard Assignment",
+            "col": "mean_time_ms",
+            "expected": 0.02773
+          },
+          "time_ci95_lo": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "Shard Assignment",
+            "col": "time_ci95_lo",
+            "expected": 0.02729
+          },
+          "time_ci95_hi": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "Shard Assignment",
+            "col": "time_ci95_hi",
+            "expected": 0.02817
+          },
+          "share_of_compute_pct": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "Shard Assignment",
+            "col": "mean_time_ms / sum",
+            "expected": 0.05244
+          }
+        },
+        "Leader Election": {
+          "mean_time_ms": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "Leader Election",
+            "col": "mean_time_ms",
+            "expected": 0.01562
+          },
+          "time_ci95_lo": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "Leader Election",
+            "col": "time_ci95_lo",
+            "expected": 0.01537
+          },
+          "time_ci95_hi": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "Leader Election",
+            "col": "time_ci95_hi",
+            "expected": 0.01588
+          },
+          "share_of_compute_pct": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "Leader Election",
+            "col": "mean_time_ms / sum",
+            "expected": 0.02954
+          }
+        },
+        "Mitigation Evaluation": {
+          "mean_time_ms": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "Mitigation Evaluation",
+            "col": "mean_time_ms",
+            "expected": 0.01197
+          },
+          "time_ci95_lo": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "Mitigation Evaluation",
+            "col": "time_ci95_lo",
+            "expected": 0.01149
+          },
+          "time_ci95_hi": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "Mitigation Evaluation",
+            "col": "time_ci95_hi",
+            "expected": 0.01245
+          },
+          "share_of_compute_pct": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "Mitigation Evaluation",
+            "col": "mean_time_ms / sum",
+            "expected": 0.02264
+          }
+        },
+        "EWMA Smoothing": {
+          "mean_time_ms": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "EWMA Smoothing",
+            "col": "mean_time_ms",
+            "expected": 0.009813
+          },
+          "time_ci95_lo": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "EWMA Smoothing",
+            "col": "time_ci95_lo",
+            "expected": 0.009091
+          },
+          "time_ci95_hi": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "EWMA Smoothing",
+            "col": "time_ci95_hi",
+            "expected": 0.01054
+          },
+          "share_of_compute_pct": {
+            "csv_file": "data/component_timing_summary.csv",
+            "row": "EWMA Smoothing",
+            "col": "mean_time_ms / sum",
+            "expected": 0.01856
+          }
+        }
+      }
+    },
+    "[Table abl_canonical_decomp]": {
+      "file": "text/ch5_5.5.12_ablation.md",
+      "source_file": "data/canonical_decomposition.csv",
+      "row_key": "nodes",
+      "rows": {
+        "10": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "10",
+            "col": "nodes",
+            "expected": 10
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "10",
+            "col": "shards",
+            "expected": 1
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "10",
+            "col": "proposed_tps",
+            "expected": 360
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "10",
+            "col": "pow_tps",
+            "expected": 201
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "10",
+            "col": "proposed_tps_per_shard",
+            "expected": 360.0
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "10",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.791
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "10",
+            "col": "latency_reduction",
+            "expected": 43.94
+          }
+        },
+        "20": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "20",
+            "col": "nodes",
+            "expected": 20
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "20",
+            "col": "shards",
+            "expected": 1
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "20",
+            "col": "proposed_tps",
+            "expected": 359
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "20",
+            "col": "pow_tps",
+            "expected": 202
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "20",
+            "col": "proposed_tps_per_shard",
+            "expected": 359.0
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "20",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.777
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "20",
+            "col": "latency_reduction",
+            "expected": 43.57
+          }
+        },
+        "30": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "30",
+            "col": "nodes",
+            "expected": 30
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "30",
+            "col": "shards",
+            "expected": 2
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "30",
+            "col": "proposed_tps",
+            "expected": 724
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "30",
+            "col": "pow_tps",
+            "expected": 411
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "30",
+            "col": "proposed_tps_per_shard",
+            "expected": 362.0
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "30",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.762
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "30",
+            "col": "latency_reduction",
+            "expected": 43.64
+          }
+        },
+        "40": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "40",
+            "col": "nodes",
+            "expected": 40
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "40",
+            "col": "shards",
+            "expected": 2
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "40",
+            "col": "proposed_tps",
+            "expected": 722
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "40",
+            "col": "pow_tps",
+            "expected": 410
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "40",
+            "col": "proposed_tps_per_shard",
+            "expected": 361.0
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "40",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.761
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "40",
+            "col": "latency_reduction",
+            "expected": 43.58
+          }
+        },
+        "50": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "50",
+            "col": "nodes",
+            "expected": 50
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "50",
+            "col": "shards",
+            "expected": 2
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "50",
+            "col": "proposed_tps",
+            "expected": 719
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "50",
+            "col": "pow_tps",
+            "expected": 408
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "50",
+            "col": "proposed_tps_per_shard",
+            "expected": 359.5
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "50",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.762
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "50",
+            "col": "latency_reduction",
+            "expected": 43.69
+          }
+        },
+        "60": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "60",
+            "col": "nodes",
+            "expected": 60
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "60",
+            "col": "shards",
+            "expected": 3
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "60",
+            "col": "proposed_tps",
+            "expected": 1111
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "60",
+            "col": "pow_tps",
+            "expected": 638
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "60",
+            "col": "proposed_tps_per_shard",
+            "expected": 370.3
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "60",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.741
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "60",
+            "col": "latency_reduction",
+            "expected": 43.41
+          }
+        },
+        "70": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "70",
+            "col": "nodes",
+            "expected": 70
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "70",
+            "col": "shards",
+            "expected": 3
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "70",
+            "col": "proposed_tps",
+            "expected": 1110
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "70",
+            "col": "pow_tps",
+            "expected": 639
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "70",
+            "col": "proposed_tps_per_shard",
+            "expected": 370.0
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "70",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.737
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "70",
+            "col": "latency_reduction",
+            "expected": 43.71
+          }
+        },
+        "80": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "80",
+            "col": "nodes",
+            "expected": 80
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "80",
+            "col": "shards",
+            "expected": 3
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "80",
+            "col": "proposed_tps",
+            "expected": 1111
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "80",
+            "col": "pow_tps",
+            "expected": 638
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "80",
+            "col": "proposed_tps_per_shard",
+            "expected": 370.3
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "80",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.741
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "80",
+            "col": "latency_reduction",
+            "expected": 43.68
+          }
+        },
+        "90": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "90",
+            "col": "nodes",
+            "expected": 90
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "90",
+            "col": "shards",
+            "expected": 4
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "90",
+            "col": "proposed_tps",
+            "expected": 1538
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "90",
+            "col": "pow_tps",
+            "expected": 887
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "90",
+            "col": "proposed_tps_per_shard",
+            "expected": 384.5
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "90",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.734
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "90",
+            "col": "latency_reduction",
+            "expected": 43.48
+          }
+        },
+        "100": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "100",
+            "col": "nodes",
+            "expected": 100
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "100",
+            "col": "shards",
+            "expected": 4
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "100",
+            "col": "proposed_tps",
+            "expected": 1541
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "100",
+            "col": "pow_tps",
+            "expected": 882
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "100",
+            "col": "proposed_tps_per_shard",
+            "expected": 385.2
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "100",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.747
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "100",
+            "col": "latency_reduction",
+            "expected": 43.98
+          }
+        },
+        "110": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "110",
+            "col": "nodes",
+            "expected": 110
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "110",
+            "col": "shards",
+            "expected": 4
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "110",
+            "col": "proposed_tps",
+            "expected": 1544
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "110",
+            "col": "pow_tps",
+            "expected": 889
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "110",
+            "col": "proposed_tps_per_shard",
+            "expected": 386.0
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "110",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.737
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "110",
+            "col": "latency_reduction",
+            "expected": 43.71
+          }
+        },
+        "120": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "120",
+            "col": "nodes",
+            "expected": 120
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "120",
+            "col": "shards",
+            "expected": 4
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "120",
+            "col": "proposed_tps",
+            "expected": 1536
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "120",
+            "col": "pow_tps",
+            "expected": 886
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "120",
+            "col": "proposed_tps_per_shard",
+            "expected": 384.0
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "120",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.734
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "120",
+            "col": "latency_reduction",
+            "expected": 43.52
+          }
+        },
+        "130": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "130",
+            "col": "nodes",
+            "expected": 130
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "130",
+            "col": "shards",
+            "expected": 5
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "130",
+            "col": "proposed_tps",
+            "expected": 2003
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "130",
+            "col": "pow_tps",
+            "expected": 1156
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "130",
+            "col": "proposed_tps_per_shard",
+            "expected": 400.6
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "130",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.733
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "130",
+            "col": "latency_reduction",
+            "expected": 43.68
+          }
+        },
+        "140": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "140",
+            "col": "nodes",
+            "expected": 140
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "140",
+            "col": "shards",
+            "expected": 5
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "140",
+            "col": "proposed_tps",
+            "expected": 2005
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "140",
+            "col": "pow_tps",
+            "expected": 1155
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "140",
+            "col": "proposed_tps_per_shard",
+            "expected": 401.0
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "140",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.736
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "140",
+            "col": "latency_reduction",
+            "expected": 43.85
+          }
+        },
+        "150": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "150",
+            "col": "nodes",
+            "expected": 150
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "150",
+            "col": "shards",
+            "expected": 5
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "150",
+            "col": "proposed_tps",
+            "expected": 1999
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "150",
+            "col": "pow_tps",
+            "expected": 1156
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "150",
+            "col": "proposed_tps_per_shard",
+            "expected": 399.8
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "150",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.729
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "150",
+            "col": "latency_reduction",
+            "expected": 43.69
+          }
+        },
+        "160": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "160",
+            "col": "nodes",
+            "expected": 160
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "160",
+            "col": "shards",
+            "expected": 5
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "160",
+            "col": "proposed_tps",
+            "expected": 2002
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "160",
+            "col": "pow_tps",
+            "expected": 1155
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "160",
+            "col": "proposed_tps_per_shard",
+            "expected": 400.4
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "160",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.733
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "160",
+            "col": "latency_reduction",
+            "expected": 43.59
+          }
+        },
+        "170": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "170",
+            "col": "nodes",
+            "expected": 170
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "170",
+            "col": "shards",
+            "expected": 6
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "170",
+            "col": "proposed_tps",
+            "expected": 2500
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "170",
+            "col": "pow_tps",
+            "expected": 1446
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "170",
+            "col": "proposed_tps_per_shard",
+            "expected": 416.7
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "170",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.729
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "170",
+            "col": "latency_reduction",
+            "expected": 43.91
+          }
+        },
+        "180": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "180",
+            "col": "nodes",
+            "expected": 180
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "180",
+            "col": "shards",
+            "expected": 6
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "180",
+            "col": "proposed_tps",
+            "expected": 2498
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "180",
+            "col": "pow_tps",
+            "expected": 1448
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "180",
+            "col": "proposed_tps_per_shard",
+            "expected": 416.3
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "180",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.725
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "180",
+            "col": "latency_reduction",
+            "expected": 43.65
+          }
+        },
+        "190": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "190",
+            "col": "nodes",
+            "expected": 190
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "190",
+            "col": "shards",
+            "expected": 6
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "190",
+            "col": "proposed_tps",
+            "expected": 2509
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "190",
+            "col": "pow_tps",
+            "expected": 1450
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "190",
+            "col": "proposed_tps_per_shard",
+            "expected": 418.2
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "190",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.73
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "190",
+            "col": "latency_reduction",
+            "expected": 43.84
+          }
+        },
+        "200": {
+          "nodes": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "200",
+            "col": "nodes",
+            "expected": 200
+          },
+          "shards": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "200",
+            "col": "shards",
+            "expected": 6
+          },
+          "proposed_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "200",
+            "col": "proposed_tps",
+            "expected": 2500
+          },
+          "pow_tps": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "200",
+            "col": "pow_tps",
+            "expected": 1444
+          },
+          "proposed_tps_per_shard": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "200",
+            "col": "proposed_tps_per_shard",
+            "expected": 416.7
+          },
+          "proposed_to_pow_tps_ratio": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "200",
+            "col": "proposed_to_pow_tps_ratio",
+            "expected": 1.731
+          },
+          "latency_reduction": {
+            "csv_file": "data/canonical_decomposition.csv",
+            "row": "200",
+            "col": "latency_reduction",
+            "expected": 43.62
+          }
+        }
+      }
+    },
+    "[Table app_det_primary]": {
+      "file": "text/appendix_detection_ablation.md",
+      "source_file": "data/detection_ablation.csv",
+      "row_key": "model",
+      "rows": {
+        "Isolation Forest (IF alone)": {
+          "accuracy_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "IF_only",
+            "col": "accuracy_mean",
+            "expected": 98.66
+          },
+          "precision_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "IF_only",
+            "col": "precision_mean",
+            "expected": 97.28
+          },
+          "recall_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "IF_only",
+            "col": "recall_mean",
+            "expected": 97.4
+          },
+          "f1_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "IF_only",
+            "col": "f1_mean",
+            "expected": 97.33
+          },
+          "auc_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "IF_only",
+            "col": "auc_mean",
+            "expected": 0.9989
+          }
+        },
+        "Random Forest (RF alone)": {
+          "accuracy_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "RF_only",
+            "col": "accuracy_mean",
+            "expected": 99.91
+          },
+          "precision_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "RF_only",
+            "col": "precision_mean",
+            "expected": 100.0
+          },
+          "recall_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "RF_only",
+            "col": "recall_mean",
+            "expected": 99.65
+          },
+          "f1_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "RF_only",
+            "col": "f1_mean",
+            "expected": 99.82
+          },
+          "auc_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "RF_only",
+            "col": "auc_mean",
+            "expected": 1.0
+          }
+        },
+        "RF + IF (Simple Average)": {
+          "accuracy_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "RF_IF_average",
+            "col": "accuracy_mean",
+            "expected": 99.88
+          },
+          "precision_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "RF_IF_average",
+            "col": "precision_mean",
+            "expected": 100.0
+          },
+          "recall_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "RF_IF_average",
+            "col": "recall_mean",
+            "expected": 99.5
+          },
+          "f1_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "RF_IF_average",
+            "col": "f1_mean",
+            "expected": 99.75
+          },
+          "auc_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "RF_IF_average",
+            "col": "auc_mean",
+            "expected": 0.9999
+          }
+        },
+        "Stacked Ensemble (Full)": {
+          "accuracy_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "Stacked_Full",
+            "col": "accuracy_mean",
+            "expected": 99.93
+          },
+          "precision_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "Stacked_Full",
+            "col": "precision_mean",
+            "expected": 100.0
+          },
+          "recall_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "Stacked_Full",
+            "col": "recall_mean",
+            "expected": 99.7
+          },
+          "f1_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "Stacked_Full",
+            "col": "f1_mean",
+            "expected": 99.85
+          },
+          "auc_mean": {
+            "csv_file": "data/detection_ablation.csv",
+            "row": "Stacked_Full",
+            "col": "auc_mean",
+            "expected": 0.9982
+          }
+        }
+      }
+    },
+    "[Table app_det_primary_diff]": {
+      "file": "text/appendix_detection_ablation.md",
+      "source_file": "data/detection_paired_differences.csv",
+      "row_key": "comparison",
+      "rows": {
+        "Stacked minus RF alone": {
+          "f1_diff_mean": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus RF_only",
+            "col": "f1_diff_mean",
+            "expected": 0.024
+          },
+          "f1_diff_sd": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus RF_only",
+            "col": "f1_diff_sd",
+            "expected": 0.054
+          },
+          "f1_paired_t": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus RF_only",
+            "col": "f1_paired_t",
+            "expected": 1.0
+          },
+          "f1_p_val": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus RF_only",
+            "col": "f1_p_val",
+            "expected": 0.3739
+          },
+          "auc_diff_mean": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus RF_only",
+            "col": "auc_diff_mean",
+            "expected": -0.0017
+          },
+          "auc_diff_sd": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus RF_only",
+            "col": "auc_diff_sd",
+            "expected": 0.0033
+          },
+          "auc_paired_t": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus RF_only",
+            "col": "auc_paired_t",
+            "expected": -1.193
+          },
+          "auc_p_val": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus RF_only",
+            "col": "auc_p_val",
+            "expected": 0.29883
+          }
+        },
+        "Stacked minus IF alone": {
+          "f1_diff_mean": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus IF_only",
+            "col": "f1_diff_mean",
+            "expected": 2.522
+          },
+          "f1_diff_sd": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus IF_only",
+            "col": "f1_diff_sd",
+            "expected": 0.502
+          },
+          "f1_paired_t": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus IF_only",
+            "col": "f1_paired_t",
+            "expected": 11.236
+          },
+          "f1_p_val": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus IF_only",
+            "col": "f1_p_val",
+            "expected": 0.00036
+          },
+          "auc_diff_mean": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus IF_only",
+            "col": "auc_diff_mean",
+            "expected": -0.0007
+          },
+          "auc_diff_sd": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus IF_only",
+            "col": "auc_diff_sd",
+            "expected": 0.0032
+          },
+          "auc_paired_t": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus IF_only",
+            "col": "auc_paired_t",
+            "expected": -0.458
+          },
+          "auc_p_val": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus IF_only",
+            "col": "auc_p_val",
+            "expected": 0.67065
+          }
+        },
+        "Stacked minus RF+IF Average": {
+          "f1_diff_mean": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus RF_IF_average",
+            "col": "f1_diff_mean",
+            "expected": 0.102
+          },
+          "f1_diff_sd": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus RF_IF_average",
+            "col": "f1_diff_sd",
+            "expected": 0.105
+          },
+          "f1_paired_t": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus RF_IF_average",
+            "col": "f1_paired_t",
+            "expected": 2.168
+          },
+          "f1_p_val": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus RF_IF_average",
+            "col": "f1_p_val",
+            "expected": 0.09605
+          },
+          "auc_diff_mean": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus RF_IF_average",
+            "col": "auc_diff_mean",
+            "expected": -0.0017
+          },
+          "auc_diff_sd": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus RF_IF_average",
+            "col": "auc_diff_sd",
+            "expected": 0.0033
+          },
+          "auc_paired_t": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus RF_IF_average",
+            "col": "auc_paired_t",
+            "expected": -1.162
+          },
+          "auc_p_val": {
+            "csv_file": "data/detection_paired_differences.csv",
+            "row": "Stacked_Full minus RF_IF_average",
+            "col": "auc_p_val",
+            "expected": 0.30981
+          }
+        }
+      }
+    },
+    "[Table app_det_hard]": {
+      "file": "text/appendix_detection_ablation.md",
+      "source_file": "data/detection_hard_cv.csv",
+      "row_key": "model",
+      "rows": {
+        "Isolation Forest (IF alone)": {
+          "accuracy_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "IF_only",
+            "col": "accuracy_mean",
+            "expected": 84.89
+          },
+          "precision_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "IF_only",
+            "col": "precision_mean",
+            "expected": 99.53
+          },
+          "recall_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "IF_only",
+            "col": "recall_mean",
+            "expected": 54.93
+          },
+          "f1_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "IF_only",
+            "col": "f1_mean",
+            "expected": 70.78
+          },
+          "auc_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "IF_only",
+            "col": "auc_mean",
+            "expected": 0.981
+          }
+        },
+        "Random Forest (RF alone)": {
+          "accuracy_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "RF_only",
+            "col": "accuracy_mean",
+            "expected": 99.18
+          },
+          "precision_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "RF_only",
+            "col": "precision_mean",
+            "expected": 99.39
+          },
+          "recall_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "RF_only",
+            "col": "recall_mean",
+            "expected": 98.13
+          },
+          "f1_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "RF_only",
+            "col": "f1_mean",
+            "expected": 98.76
+          },
+          "auc_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "RF_only",
+            "col": "auc_mean",
+            "expected": 0.9989
+          }
+        },
+        "RF + IF (Simple Average)": {
+          "accuracy_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "RF_IF_average",
+            "col": "accuracy_mean",
+            "expected": 99.0
+          },
+          "precision_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "RF_IF_average",
+            "col": "precision_mean",
+            "expected": 99.86
+          },
+          "recall_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "RF_IF_average",
+            "col": "recall_mean",
+            "expected": 97.13
+          },
+          "f1_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "RF_IF_average",
+            "col": "f1_mean",
+            "expected": 98.48
+          },
+          "auc_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "RF_IF_average",
+            "col": "auc_mean",
+            "expected": 0.9986
+          }
+        },
+        "Stacked Ensemble (Full)": {
+          "accuracy_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "Stacked_Full",
+            "col": "accuracy_mean",
+            "expected": 99.22
+          },
+          "precision_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "Stacked_Full",
+            "col": "precision_mean",
+            "expected": 99.2
+          },
+          "recall_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "Stacked_Full",
+            "col": "recall_mean",
+            "expected": 98.47
+          },
+          "f1_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "Stacked_Full",
+            "col": "f1_mean",
+            "expected": 98.83
+          },
+          "auc_mean": {
+            "csv_file": "data/detection_hard_cv.csv",
+            "row": "Stacked_Full",
+            "col": "auc_mean",
+            "expected": 0.9974
+          }
+        }
+      }
+    },
+    "[Table app_det_hard_diff]": {
+      "file": "text/appendix_detection_ablation.md",
+      "source_file": "data/detection_hard_paired_differences.csv",
+      "row_key": "comparison",
+      "rows": {
+        "Stacked minus RF alone": {
+          "f1_diff_mean": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus RF_only",
+            "col": "f1_diff_mean",
+            "expected": 0.072
+          },
+          "f1_diff_sd": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus RF_only",
+            "col": "f1_diff_sd",
+            "expected": 0.327
+          },
+          "f1_paired_t": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus RF_only",
+            "col": "f1_paired_t",
+            "expected": 0.493
+          },
+          "f1_p_val": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus RF_only",
+            "col": "f1_p_val",
+            "expected": 0.64781
+          },
+          "auc_diff_mean": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus RF_only",
+            "col": "auc_diff_mean",
+            "expected": -0.0015
+          },
+          "auc_diff_sd": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus RF_only",
+            "col": "auc_diff_sd",
+            "expected": 0.002
+          },
+          "auc_paired_t": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus RF_only",
+            "col": "auc_paired_t",
+            "expected": -1.716
+          },
+          "auc_p_val": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus RF_only",
+            "col": "auc_p_val",
+            "expected": 0.16135
+          }
+        },
+        "Stacked minus IF alone": {
+          "f1_diff_mean": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus IF_only",
+            "col": "f1_diff_mean",
+            "expected": 28.052
+          },
+          "f1_diff_sd": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus IF_only",
+            "col": "f1_diff_sd",
+            "expected": 1.484
+          },
+          "f1_paired_t": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus IF_only",
+            "col": "f1_paired_t",
+            "expected": 42.28
+          },
+          "f1_p_val": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus IF_only",
+            "col": "f1_p_val",
+            "expected": 0.0
+          },
+          "auc_diff_mean": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus IF_only",
+            "col": "auc_diff_mean",
+            "expected": 0.0164
+          },
+          "auc_diff_sd": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus IF_only",
+            "col": "auc_diff_sd",
+            "expected": 0.0036
+          },
+          "auc_paired_t": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus IF_only",
+            "col": "auc_paired_t",
+            "expected": 10.241
+          },
+          "auc_p_val": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus IF_only",
+            "col": "auc_p_val",
+            "expected": 0.00051
+          }
+        },
+        "Stacked minus RF+IF Average": {
+          "f1_diff_mean": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus RF_IF_average",
+            "col": "f1_diff_mean",
+            "expected": 0.354
+          },
+          "f1_diff_sd": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus RF_IF_average",
+            "col": "f1_diff_sd",
+            "expected": 0.571
+          },
+          "f1_paired_t": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus RF_IF_average",
+            "col": "f1_paired_t",
+            "expected": 1.387
+          },
+          "f1_p_val": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus RF_IF_average",
+            "col": "f1_p_val",
+            "expected": 0.23771
+          },
+          "auc_diff_mean": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus RF_IF_average",
+            "col": "auc_diff_mean",
+            "expected": -0.0012
+          },
+          "auc_diff_sd": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus RF_IF_average",
+            "col": "auc_diff_sd",
+            "expected": 0.0018
+          },
+          "auc_paired_t": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus RF_IF_average",
+            "col": "auc_paired_t",
+            "expected": -1.512
+          },
+          "auc_p_val": {
+            "csv_file": "data/detection_hard_paired_differences.csv",
+            "row": "Stacked_Full minus RF_IF_average",
+            "col": "auc_p_val",
+            "expected": 0.20511
+          }
+        }
+      }
+    }
+  }
+}

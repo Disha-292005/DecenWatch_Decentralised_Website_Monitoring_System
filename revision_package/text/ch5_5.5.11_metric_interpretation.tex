@@ -1,0 +1,24 @@
+\subsection{What the Reported Metrics Demonstrate}
+\label{sec:ch5_metric_interpretation}
+
+The evaluation in this chapter reports metrics at two distinct layers of the system. Detection-layer metrics (Accuracy, Precision, Recall, F1-score and AUC; Section~5.5.2, Table~\ref{tab:5_8} and Section~5.3.1.16, Figure~\ref{fig:5_6}) quantify how well the stacked machine-learning engine separates malicious from benign monitoring nodes on the RIPE Atlas-derived dataset. System-layer metrics (throughput in TPS, consensus latency and attack success rate; Section~5.5.1, Section~5.5.3, Section~5.5.4, Section~5.5.5, Table~\ref{tab:5_9} and Figures~\ref{fig:5_7} to~\ref{fig:5_13}) quantify the behaviour of the integrated blockchain simulation. These metrics measure different aspects of the system and are not interchangeable: a high F1-score or AUC does not by itself imply high throughput or low latency, and a high throughput does not by itself imply accurate detection. The reported results describe the integrated framework, that is, RIPE Atlas-derived telemetry, ML-based anomaly detection, reputation-aware node management and reputation-aware dynamic sharding, under the tested configurations of Table~\ref{tab:5_7}. They do not, on their own, isolate the independent contribution of each architectural component; Section~\ref{sec:ch5_ablation} addresses this with a controlled ablation.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Table 5.11: Metric Taxonomy and Scope of Support}
+\label{tab:abl_metric_taxonomy}
+\begin{tabular}{p{2.2cm}p{1.8cm}p{3.0cm}p{2.2cm}p{3.2cm}p{3.2cm}}
+\toprule
+\textbf{Metric} & \textbf{Layer} & \textbf{Computed from} & \textbf{Canonical value} & \textbf{What it supports} & \textbf{What it does not support} \\
+\midrule
+Accuracy, Precision, Recall, F1-score & Detection layer & Supervised classification on RIPE Atlas dataset (Sec~5.5.2, Table~\ref{tab:5_8}) & Acc 95.32\%, Prec 91.45\%, Rec 84.37\%, F1 87.77\% & Distinguishing malicious from benign reporting profiles & Does not measure blockchain transaction throughput, latency, or mitigation \\
+ROC-AUC & Detection layer & Anomaly ranking across test folds (Sec~5.3.1.16, Fig.~\ref{fig:5_6}) & AUC $\approx 0.91$ & Discrimination across varying detection thresholds & Does not measure consensus resilience or leader election vulnerability \\
+Peak Throughput & System layer & Committed TPS across network sizes (Sec~5.5.1, Table~\ref{tab:5_9}) & Peak 1292.05 TPS & Capacity of dynamic sharding protocol & Does not isolate speedup of sharding vs pipelining or batching \\
+Mean Throughput & System layer & Average commit rate across benchmarks (Sec~5.5.1, Table~\ref{tab:5_9}) & Mean $\approx 351.13$ TPS & Baseline capacity under standard evaluation loads & Does not establish separate throughput shares of ML or reputation \\
+Consensus Latency & System layer & End-to-end commit cycle time (Sec~5.5.3) & Average $< 620$ ms & Finality latency achieved across sharded committees & Does not decompose latency into network, serialization, or EVM execution \\
+ML Overhead & System layer (Detection cost) & Local inference time per batch (Sec~5.5.3) & $\approx 10$ to 35 ms per batch & Feasibility of local anomaly detection on node hardware & Does not include cross-shard network synchronization or RPC overhead \\
+Attack Success Rate & Security layer & Malicious consensus influence under 0 to 50\% adversarial density (Sec~5.5.4, Sec~5.5.5) & PoW 23.63\% $\pm 1.28$\% vs Prop 4.74\% $\pm 5.90$\% & Resilience of reputation-weighted leader election & Does not provide component-wise attribution to updates vs mitigation \\
+\bottomrule
+\end{tabular}
+\end{table}

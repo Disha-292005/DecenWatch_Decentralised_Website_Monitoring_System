@@ -37,6 +37,16 @@ contract ProofOfReputation {
     // Contract owner
     address public owner;
 
+    // Persistent Slashing Penalty & Probation Recovery Tracking
+    // slashPenaltyBps: basis points of active penalty (1000 = 10%, 10000 = 100% / permanent lock)
+    mapping(string => uint256) public slashPenaltyBps;
+    // consecutiveHonestUpdates: counts consecutive honest updateReputation / batchUpdateReputation calls
+    mapping(string => uint256) public consecutiveHonestUpdates;
+
+    // Recovery configuration
+    uint256 public constant RECOVERY_THRESHOLD = 5;      // 5 clean epochs required before decay
+    uint256 public constant RECOVERY_DECAY_BPS = 200;    // 2% (200 bps) penalty decay per clean epoch
+
     // PoR weight split (must sum to 100).
     // Default: trustWeight=40, mlWeight=60.
     // Not empirically derived optima — adjust via setWeights() without redeploy.
@@ -103,6 +113,14 @@ contract ProofOfReputation {
     
     /**
      * @dev Update node reputation based on monitoring trust and ML score
+     * Note on Probation Recovery (Rule 1b):
+     * Recovery counts update calls made here or via batchUpdateReputation.
+     * In DecenWatch, shard leaders invoke batchUpdateReputation at most once per epoch
+     * (verified in node_service/src/epoch_manager.py:939).
+     * If both monitoringTrust and mlScore meet the HEALTHY threshold (>= 600),
+     * consecutiveHonestUpdates advances. After RECOVERY_THRESHOLD (5) clean updates,
+     * slashPenaltyBps decays by RECOVERY_DECAY_BPS (200 bps) per clean update.
+     * Total penalties of 10000 bps (100% slash) represent permanent expulsion and NEVER decay.
      * @param nodeId Node identifier
      * @param monitoringTrust Monitoring trust score (0-1000)
      * @param mlScore ML confidence score (0-1000)
@@ -120,10 +138,31 @@ contract ProofOfReputation {
         require(monitoringTrust <= 1000, "Monitoring trust must be <= 1000");
         require(mlScore <= 1000, "ML score must be <= 1000");
         
-        // Calculate PoR using the current on-chain weight split.
-        // Weights are set at deployment (trustWeight=40, mlWeight=60 by default)
-        // and can be updated by the owner via setWeights() without redeploying.
-        uint256 newReputation = (monitoringTrust * trustWeight + mlScore * mlWeight) / 100;
+        uint256 rawReputation = (monitoringTrust * trustWeight + mlScore * mlWeight) / 100;
+        uint256 penalty = slashPenaltyBps[nodeId];
+        uint256 newReputation;
+
+        if (penalty > 0 && penalty < 10000) {
+            // Probation recovery check: both signals must be in the HEALTHY tier (>= 600)
+            if (monitoringTrust >= 600 && mlScore >= 600) {
+                consecutiveHonestUpdates[nodeId]++;
+                if (consecutiveHonestUpdates[nodeId] > RECOVERY_THRESHOLD) {
+                    if (penalty > RECOVERY_DECAY_BPS) {
+                        penalty -= RECOVERY_DECAY_BPS;
+                    } else {
+                        penalty = 0;
+                    }
+                    slashPenaltyBps[nodeId] = penalty;
+                }
+            } else {
+                consecutiveHonestUpdates[nodeId] = 0;
+            }
+            newReputation = (rawReputation * (10000 - penalty)) / 10000;
+        } else if (penalty >= 10000) {
+            newReputation = 0; // Permanent expulsion
+        } else {
+            newReputation = rawReputation;
+        }
         
         // Update node data
         nodes[nodeId].monitoringTrust = monitoringTrust;
@@ -146,7 +185,30 @@ contract ProofOfReputation {
             require(monitoringTrusts[i] <= 1000, "Monitoring trust must be <= 1000");
             require(mlScores[i] <= 1000, "ML score must be <= 1000");
 
-            uint256 newReputation = (monitoringTrusts[i] * trustWeight + mlScores[i] * mlWeight) / 100;
+            uint256 rawReputation = (monitoringTrusts[i] * trustWeight + mlScores[i] * mlWeight) / 100;
+            uint256 penalty = slashPenaltyBps[nodeIds[i]];
+            uint256 newReputation;
+
+            if (penalty > 0 && penalty < 10000) {
+                if (monitoringTrusts[i] >= 600 && mlScores[i] >= 600) {
+                    consecutiveHonestUpdates[nodeIds[i]]++;
+                    if (consecutiveHonestUpdates[nodeIds[i]] > RECOVERY_THRESHOLD) {
+                        if (penalty > RECOVERY_DECAY_BPS) {
+                            penalty -= RECOVERY_DECAY_BPS;
+                        } else {
+                            penalty = 0;
+                        }
+                        slashPenaltyBps[nodeIds[i]] = penalty;
+                    }
+                } else {
+                    consecutiveHonestUpdates[nodeIds[i]] = 0;
+                }
+                newReputation = (rawReputation * (10000 - penalty)) / 10000;
+            } else if (penalty >= 10000) {
+                newReputation = 0;
+            } else {
+                newReputation = rawReputation;
+            }
 
             nodes[nodeIds[i]].monitoringTrust = monitoringTrusts[i];
             nodes[nodeIds[i]].mlScore = mlScores[i];
@@ -455,8 +517,21 @@ contract ProofOfReputation {
         
         Node storage node = nodes[nodeId];
         
-        // Calculate new reputation after slashing
-        uint256 newReputation = node.reputation * (10000 - amount) / 10000;
+        uint256 oldPenalty = slashPenaltyBps[nodeId];
+        uint256 newPenalty = amount > oldPenalty ? (amount > 10000 ? 10000 : amount) : oldPenalty;
+        slashPenaltyBps[nodeId] = newPenalty;
+        consecutiveHonestUpdates[nodeId] = 0;
+
+        // Calculate new reputation without compounding on already-penalized stored reputation
+        uint256 newReputation;
+        if (newPenalty == oldPenalty) {
+            newReputation = node.reputation;
+        } else if (newPenalty >= 10000 || oldPenalty >= 10000) {
+            newReputation = 0;
+        } else {
+            newReputation = (node.reputation * (10000 - newPenalty)) / (10000 - oldPenalty);
+        }
+
         node.reputation = newReputation;
         node.lastUpdated = block.timestamp;
         
@@ -487,7 +562,20 @@ contract ProofOfReputation {
             require(amounts[i] > 0 && amounts[i] <= 10000, "Slash amount must be 1-10000 basis points");
 
             Node storage node = nodes[nodeIds[i]];
-            uint256 newReputation = node.reputation * (10000 - amounts[i]) / 10000;
+            uint256 oldPenalty = slashPenaltyBps[nodeIds[i]];
+            uint256 newPenalty = amounts[i] > oldPenalty ? (amounts[i] > 10000 ? 10000 : amounts[i]) : oldPenalty;
+            slashPenaltyBps[nodeIds[i]] = newPenalty;
+            consecutiveHonestUpdates[nodeIds[i]] = 0;
+
+            uint256 newReputation;
+            if (newPenalty == oldPenalty) {
+                newReputation = node.reputation;
+            } else if (newPenalty >= 10000 || oldPenalty >= 10000) {
+                newReputation = 0;
+            } else {
+                newReputation = (node.reputation * (10000 - newPenalty)) / (10000 - oldPenalty);
+            }
+
             node.reputation = newReputation;
             node.lastUpdated = block.timestamp;
 
@@ -569,6 +657,10 @@ contract ProofOfReputation {
     
     /**
      * @dev Submit epoch decision with verdicts and reputations
+     * Note on Probation Recovery (Rule 1b):
+     * submitEpochDecision applies active slashPenaltyBps to submitted reputations,
+     * but DOES NOT advance probation (consecutiveHonestUpdates is not incremented here).
+     * Probation advancement is solely driven by updateReputation/batchUpdateReputation.
      * @param epochId Epoch identifier
      * @param nodeIds Array of node IDs
      * @param verdicts Array of verdicts (1=malicious, 0=honest)
@@ -594,16 +686,32 @@ contract ProofOfReputation {
             require(reputations[i] <= 1000, "Reputation must be <= 1000");
             require(verdicts[i] <= 1, "Verdict must be 0 or 1");
             
-            // Update node reputation
-            nodes[nodeIds[i]].reputation = reputations[i];
+            // Update node reputation respecting active slash penalty
+            uint256 p = slashPenaltyBps[nodeIds[i]];
+            if (p >= 10000) {
+                nodes[nodeIds[i]].reputation = 0;
+            } else if (p > 0) {
+                nodes[nodeIds[i]].reputation = (reputations[i] * (10000 - p)) / 10000;
+            } else {
+                nodes[nodeIds[i]].reputation = reputations[i];
+            }
             nodes[nodeIds[i]].lastUpdated = block.timestamp;
             
             // Record verdict for historical tracking
-            emit ReputationUpdated(nodeIds[i], reputations[i], nodes[nodeIds[i]].monitoringTrust, nodes[nodeIds[i]].mlScore);
+            emit ReputationUpdated(nodeIds[i], nodes[nodeIds[i]].reputation, nodes[nodeIds[i]].monitoringTrust, nodes[nodeIds[i]].mlScore);
         }
         
         // Emit epoch decision event
         emit EpochDecisionSubmitted(epochId, nodeIds.length);
+    }
+
+    /**
+     * @dev Emergency governance override to restore falsely slashed node
+     * Trusted-operator assumption: allows contract owner to pardon a penalized node.
+     */
+    function unslashNode(string memory nodeId) external onlyOwner nodeRegistered(nodeId) {
+        slashPenaltyBps[nodeId] = 0;
+        consecutiveHonestUpdates[nodeId] = 0;
     }
     
     /**

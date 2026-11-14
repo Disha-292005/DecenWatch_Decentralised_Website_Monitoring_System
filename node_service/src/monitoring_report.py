@@ -9,9 +9,10 @@ for the entire system.
 
 import hashlib
 import json
+import os
 import time
 from dataclasses import dataclass, field, asdict
-from typing import Optional
+from typing import Optional, Dict, Any
 
 # Cryptography imports
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
@@ -54,6 +55,9 @@ class MonitoringReport:
     
     # Version for compatibility
     version: int = 1
+    
+    # Optional metadata (e.g. model hash for shadow consensus)
+    metadata: Optional[Dict[str, Any]] = None
     
     def canonical_payload(self) -> bytes:
         """
@@ -215,12 +219,19 @@ class ReportVerifier:
         valid_fields = [
             'url', 'epoch_id', 'response_ms', 'status_code', 
             'ssl_valid', 'content_hash', 'is_reachable', 
-            'node_address', 'timestamp', 'version'
+            'node_address', 'timestamp', 'version', 'metadata'
         ]
         
         for key in valid_fields:
             if key in data:
                 init_fields[key] = data[key]
+        
+        if 'epoch_id' not in data or data['epoch_id'] is None:
+            raise ValueError("Missing or null epoch_id")
+        try:
+            init_fields['epoch_id'] = int(data['epoch_id'])
+        except (ValueError, TypeError):
+            raise ValueError(f"Invalid epoch_id: {data['epoch_id']}")
         
         report = MonitoringReport(**init_fields)
         

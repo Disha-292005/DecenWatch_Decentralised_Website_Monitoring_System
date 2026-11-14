@@ -119,6 +119,16 @@ class EnhancedMLConsensusEngine:
         self.iso_use_rf_scaler = False  # set by load_enhanced_models when use_rf_scaler flag found
         self.models_loaded = False
         
+        # Candidate v3 ML Model (SHADOW mode)
+        self.candidate_model = None
+        self.candidate_calibrator = None
+        self.candidate_features = []
+        self.candidate_loaded = False
+        self.candidate_model_hash = ""
+        self.shadow_candidate_scores = {}
+        self.shadow_ewma_reputations = {}
+        self.candidate_v3_extractor = None
+        
         # Feature columns
         self.rf_feature_cols = []
         self.behavioral_cols = []
@@ -498,10 +508,106 @@ class EnhancedMLConsensusEngine:
             logger.info(f"Behavioral features: {len(self.behavioral_cols)}")
             logger.info(f"Scaler fitted: {self.scaler_fitted}")
             
+            # Load Candidate v3 models (SHADOW mode)
+            try:
+                cand_possible_paths = [
+                    os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'models', 'candidate_v3')),
+                    os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'models', 'candidate_v3')),
+                    os.path.abspath(os.path.join(os.getcwd(), 'models', 'candidate_v3'))
+                ]
+                cand_path = None
+                for cp in cand_possible_paths:
+                    if os.path.exists(cp) and os.path.isfile(os.path.join(cp, 'model_v3.joblib')):
+                        cand_path = cp
+                        break
+                
+                if cand_path:
+                    import __main__
+                    try:
+                        from rl.train_detector_v3 import PlattCalibrator, DetectorFeatureExtractorV3, FEATURES_V3
+                    except ImportError:
+                        # Fallback import if running from different working dir
+                        sys_path_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+                        if sys_path_root not in sys.path:
+                            sys.path.insert(0, sys_path_root)
+                        from rl.train_detector_v3 import PlattCalibrator, DetectorFeatureExtractorV3, FEATURES_V3
+                    
+                    if not hasattr(__main__, 'PlattCalibrator'):
+                        __main__.PlattCalibrator = PlattCalibrator
+                    
+                    model_v3_file = os.path.join(cand_path, 'model_v3.joblib')
+                    cal_v3_file = os.path.join(cand_path, 'calibrator_v3.joblib')
+                    
+                    with open(model_v3_file, 'rb') as f1, open(cal_v3_file, 'rb') as f2:
+                        hasher = hashlib.sha256()
+                        hasher.update(f1.read())
+                        hasher.update(f2.read())
+                        self.candidate_model_hash = hasher.hexdigest()
+                    
+                    self.candidate_model = joblib.load(model_v3_file)
+                    self.candidate_calibrator = joblib.load(cal_v3_file)
+                    
+                    # Keep the assertion that P(honest) is column [:, 1]
+                    assert list(self.candidate_model.classes_) == [0, 1] or self.candidate_model.classes_[1] == 1, (
+                        f"Candidate v3 classes must have index 1 as P(honest), got {self.candidate_model.classes_}"
+                    )
+                    
+                    features_json_path = os.path.join(cand_path, 'features.json')
+                    if os.path.exists(features_json_path):
+                        with open(features_json_path, 'r') as f:
+                            f_data = json.load(f)
+                            if isinstance(f_data, list):
+                                self.candidate_features = f_data
+                            elif isinstance(f_data, dict):
+                                self.candidate_features = f_data.get('features', f_data.get('features_14', []))
+                    if not self.candidate_features:
+                        self.candidate_features = list(FEATURES_V3)
+                        
+                    self.candidate_v3_extractor = DetectorFeatureExtractorV3(history_window_size=self.history_window_size)
+                    self.candidate_loaded = True
+                    logger.info(f"✅ Loaded Candidate v3 model (12 scale-invariant features, hash={self.candidate_model_hash[:16]}...) in SHADOW mode from {cand_path}")
+                else:
+                    self.candidate_loaded = False
+            except Exception as ce:
+                logger.warning(f"Failed to load Candidate v3 model: {ce}; shadow scoring disabled")
+                self.candidate_loaded = False
+            
         except Exception as e:
             logger.error(f"❌ Failed to load enhanced models: {e}")
             logger.info("Will fall back to basic consensus")
     
+    def calculate_candidate_score(self, features: Dict) -> Tuple[float, float]:
+        """
+        Compute Candidate v3 score in SHADOW mode for a single feature dictionary.
+        
+        Args:
+            features: Dictionary containing feature values
+            
+        Returns:
+            Tuple[float, float]: (p_honest_raw, calibrated_score)
+            
+        NOTE:
+            In model_v3, class labels are [0, 1] where 0 = malicious, 1 = honest.
+            The P(honest) probability is strictly at column index 1.
+        """
+        if not self.candidate_loaded or self.candidate_model is None:
+            return 1.0, 1.0
+        
+        row = [float(features.get(col, 0.0)) for col in self.candidate_features]
+        probs = self.candidate_model.predict_proba([row])
+        
+        # CRITICAL FIX: Column index 1 is P(honest), class 1.
+        # Column index 0 is P(malicious), class 0.
+        p_honest_raw = float(probs[0, 1])
+        
+        if self.candidate_calibrator is not None:
+            calibrated = float(self.candidate_calibrator.predict(np.array([p_honest_raw]))[0])
+        else:
+            calibrated = p_honest_raw
+            
+        score = float(np.clip(calibrated, 0.0, 1.0))
+        return p_honest_raw, score
+
     def update_node_reputation(self, node_id: str, trust_score: float):
         """Simple method to update node reputation from trust score"""
         try:
@@ -529,6 +635,10 @@ class EnhancedMLConsensusEngine:
     
     def apply_mitigation_policy(self, reputation_score: float, node_id: Optional[str] = None) -> MitigationDecision:
         """Apply 4-tier mitigation policy from ML_MINOR based on smoothed ML reputation"""
+        # Ablation hook: NoMitigation (A5 / A8)
+        if os.getenv("ABLATION_NO_MITIGATION", "0") == "1" or os.getenv("ABLATION_CONFIG", "") in ("A5", "A8"):
+            return MitigationDecision(status="HEALTHY", action="ALLOW", shard="PRIMARY")
+
         effective_score = reputation_score
         if effective_score > self.HEALTHY_T:
             return MitigationDecision(status="HEALTHY", action="ALLOW", shard="PRIMARY")
@@ -548,6 +658,14 @@ class EnhancedMLConsensusEngine:
         self.last_batch_scores = {}
         if not features_list:
             return []
+        
+        # Ablation hook: NoML (A4 / A8) - fixed neutral P(honest)=1.0
+        if os.getenv("ABLATION_NO_ML", "0") == "1" or os.getenv("ABLATION_CONFIG", "") in ("A4", "A8"):
+            for feat in features_list:
+                _nid = feat.get('node_id') or feat.get('node_address')
+                if _nid:
+                    self.anomaly_probabilities[_nid] = 0.0
+            return [1.0] * len(features_list)
         
         try:
             # 1. Prepare RF Feature Matrix
@@ -650,6 +768,12 @@ class EnhancedMLConsensusEngine:
     
     def calculate_enhanced_reputation(self, features: Dict, node_id: Optional[str] = None) -> float:
         """Calculate enhanced reputation using ML models"""
+        # Ablation hook: NoML (A4 / A8) - fixed neutral P(honest)=1.0
+        if os.getenv("ABLATION_NO_ML", "0") == "1" or os.getenv("ABLATION_CONFIG", "") in ("A4", "A8"):
+            if node_id:
+                self.anomaly_probabilities[node_id] = 0.0
+            return 1.0
+
         try:
             # Debug: Log the features being passed
             logger.debug(f"Features passed to ML model: {features}")
@@ -768,6 +892,11 @@ class EnhancedMLConsensusEngine:
     
     def apply_ewma_smoothing(self, node_id: str, current_reputation: float) -> float:
         """Apply EWMA smoothing to reputation starting from neutral prior (1.0)"""
+        # Ablation hook: NoEWMA (A6 / A8) - alpha = 1.0 (no smoothing)
+        if os.getenv("ABLATION_NO_EWMA", "0") == "1" or os.getenv("ABLATION_CONFIG", "") in ("A6", "A8"):
+            self.ewma_reputations[node_id] = current_reputation
+            return current_reputation
+
         prior = self.ewma_reputations.get(node_id, 1.0)
         ewma_rep = self.alpha * current_reputation + (1.0 - self.alpha) * prior
         self.ewma_reputations[node_id] = ewma_rep
@@ -879,7 +1008,6 @@ class EnhancedMLConsensusEngine:
             self.node_report_times[node_id].pop(0)
             
         url = report.get('url')
-        is_reachable = report.get('is_reachable', True)
         if majority_verdicts and url in majority_verdicts:
             agreed = (is_reachable == majority_verdicts[url])
         else:
@@ -1068,6 +1196,7 @@ class EnhancedMLConsensusEngine:
             'reputations': {},
             'ewma_reputations': {},
             'mitigation_actions': {},
+            'shadow_candidate_scores': {},
             'shard_distribution': {
                 'PRIMARY': 0,
                 'MONITORING': 0,
@@ -1128,6 +1257,81 @@ class EnhancedMLConsensusEngine:
             self.node_id, epoch_id, len(all_node_ids), _t_batch_ms,
         )
         
+        # Model hash check: inspect report metadata for peer candidate model hashes
+        if self.candidate_loaded and self.candidate_model_hash:
+            for r in reports:
+                sender = r.get("node_address") or r.get("node_id") or r.get("sender_id") or "unknown"
+                meta = r.get("metadata")
+                peer_hash = None
+                if isinstance(meta, dict):
+                    peer_hash = meta.get("model_hash")
+                elif r.get("model_hash"):
+                    peer_hash = r.get("model_hash")
+                if peer_hash and peer_hash != self.candidate_model_hash:
+                    logger.warning(
+                        "MODEL_HASH_MISMATCH: Peer %s model hash %s does not match local candidate hash %s (shadow mode)",
+                        sender, peer_hash, self.candidate_model_hash
+                    )
+
+        # Candidate v3 in SHADOW mode: compute scores alongside shipped pipeline (do NOT use for decisions)
+        cand_scores_by_node = {}
+        if self.candidate_loaded and self.candidate_model is not None and all_node_ids:
+            try:
+                if self.candidate_v3_extractor is None:
+                    try:
+                        from rl.train_detector_v3 import DetectorFeatureExtractorV3
+                    except ImportError:
+                        sys_path_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+                        if sys_path_root not in sys.path:
+                            sys.path.insert(0, sys_path_root)
+                        from rl.train_detector_v3 import DetectorFeatureExtractorV3
+                    self.candidate_v3_extractor = DetectorFeatureExtractorV3(history_window_size=self.history_window_size)
+
+                v3_features = self.candidate_v3_extractor.extract_epoch_features(reports)
+
+                cand_matrix = []
+                for sender_id in all_node_ids:
+                    f_dict = v3_features.get(sender_id, {})
+                    cand_matrix.append([float(f_dict.get(c, 0.0)) for c in self.candidate_features])
+                
+                cand_probs = self.candidate_model.predict_proba(cand_matrix)
+                # CRITICAL: Keep assertion that P(honest) is column [:, 1]
+                assert self.candidate_model.classes_[1] == 1, "P(honest) must be column index 1"
+                cand_p_honest = cand_probs[:, 1]
+                if self.candidate_calibrator is not None:
+                    cand_calibrated = self.candidate_calibrator.predict(cand_p_honest)
+                else:
+                    cand_calibrated = cand_p_honest
+                
+                for idx, sender_id in enumerate(all_node_ids):
+                    c_val = float(np.clip(cand_calibrated[idx], 0.0, 1.0))
+                    p_h = float(cand_p_honest[idx])
+
+                    # Update shadow EWMA state (alpha=0.30, T_S=0.60)
+                    if sender_id not in self.shadow_ewma_reputations:
+                        shadow_ewma = c_val
+                    else:
+                        shadow_ewma = (0.30 * c_val) + (0.70 * self.shadow_ewma_reputations[sender_id])
+                    self.shadow_ewma_reputations[sender_id] = shadow_ewma
+
+                    # Hypothetical tier at alpha=0.30, T_S=0.60
+                    if shadow_ewma > 0.60:
+                        hypothetical_tier = "PRIMARY"
+                    elif shadow_ewma > 0.20:
+                        hypothetical_tier = "QUARANTINE"
+                    else:
+                        hypothetical_tier = "SLASHED"
+
+                    cand_scores_by_node[sender_id] = {
+                        "p_honest": p_h,
+                        "score": c_val,
+                        "shadow_ewma": shadow_ewma,
+                        "hypothetical_tier": hypothetical_tier
+                    }
+                    self.shadow_candidate_scores[sender_id] = c_val
+            except Exception as ce:
+                logger.warning(f"Error computing Candidate v3 shadow scores: {ce}")
+
         # High Performance Pass 3: Apply smoothing and policies
         for i, sender_id in enumerate(all_node_ids):
             reputation = batch_reputations[i]
@@ -1146,6 +1350,7 @@ class EnhancedMLConsensusEngine:
             # Per-node fusion inputs + final score (evidence trail for the
             # rf_prob_honest / iso_norm -> reputation -> tier pipeline)
             _sc = self.last_batch_scores.get(sender_id, {})
+            _cand_info = cand_scores_by_node.get(sender_id, {})
             logger.info(
                 "ML_SCORES epoch=%s node=%s rf_prob_honest=%.4f iso_norm=%.4f "
                 "graph_anomaly=%.4f raw_rep=%.4f ewma_rep=%.4f tier=%s action=%s",
@@ -1156,6 +1361,16 @@ class EnhancedMLConsensusEngine:
                 reputation, smoothed_rep,
                 mitigation.shard, mitigation.action,
             )
+            if _cand_info:
+                logger.info(
+                    "SHADOW_EVAL epoch=%s node=%s shipped_score=%.4f candidate_v3_score=%.4f candidate_score=%.4f (cand_p_honest=%.4f) shadow_ewma=%.4f hypothetical_tier=%s",
+                    epoch_id, sender_id, reputation,
+                    _cand_info.get("score", float("nan")),
+                    _cand_info.get("score", float("nan")),
+                    _cand_info.get("p_honest", float("nan")),
+                    _cand_info.get("shadow_ewma", float("nan")),
+                    _cand_info.get("hypothetical_tier", "UNKNOWN")
+                )
             
             # Store in results
             results['reputations'][sender_id] = smoothed_rep
@@ -1167,6 +1382,10 @@ class EnhancedMLConsensusEngine:
             }
             results['shard_distribution'][mitigation.shard] += 1
             
+        results['shadow_candidate_scores'] = self.shadow_candidate_scores.copy()
+        results['shadow_ewma_reputations'] = self.shadow_ewma_reputations.copy()
+        results['shadow_details'] = cand_scores_by_node.copy()
+        results['metadata'] = {'model_hash': self.candidate_model_hash}
         results['processing_time_ms'] = (time.time() - start_time) * 1000
         
         # --- HUMAN READABLE SUMMARY ---
@@ -1428,33 +1647,6 @@ class EnhancedMLConsensusEngine:
 
         return self.graph_anomaly_scores
 
-class MLConsensusEngine(EnhancedMLConsensusEngine):
-    """Compatibility wrapper for legacy imports."""
-
-    def load_ensemble_models(self) -> None:
-        """Legacy alias to load enhanced models."""
-        self.load_enhanced_models()
-
-    def predict_malicious_probability(self, features_df: pd.DataFrame) -> pd.DataFrame:
-        """
-        Legacy wrapper for prediction.
-
-        Takes a DataFrame where each row is a feature set, computes the enhanced
-        reputation (probability of *honest*) via `calculate_enhanced_reputation`,
-        then returns a DataFrame with a single column `p_malicious` representing
-        the probability of being malicious (i.e. 1 - reputation).
-        """
-        if features_df.empty:
-            return pd.DataFrame(columns=["p_malicious"])
-        # Compute reputation for each row
-        reputations = [
-            self.calculate_enhanced_reputation(row.to_dict())
-            for _, row in features_df.iterrows()
-        ]
-        # Convert to malicious probability
-        malicious = [1.0 - r for r in reputations]
-        return pd.DataFrame({"p_malicious": malicious})
-
     def load_monitoring_history(self) -> None:
         """Load website monitoring history from JSON file"""
         self.history_file = os.path.join(os.path.dirname(__file__), '..', f'runtime_history_{self.node_id}.json')
@@ -1609,3 +1801,32 @@ class MLConsensusEngine(EnhancedMLConsensusEngine):
                 'ml_prediction': 'error',
                 'ml_score': 0.5
             }
+
+
+class MLConsensusEngine(EnhancedMLConsensusEngine):
+    """Compatibility wrapper for legacy imports."""
+
+    def load_ensemble_models(self) -> None:
+        """Legacy alias to load enhanced models."""
+        self.load_enhanced_models()
+
+    def predict_malicious_probability(self, features_df: pd.DataFrame) -> pd.DataFrame:
+        """
+        Legacy wrapper for prediction.
+
+        Takes a DataFrame where each row is a feature set, computes the enhanced
+        reputation (probability of *honest*) via `calculate_enhanced_reputation`,
+        then returns a DataFrame with a single column `p_malicious` representing
+        the probability of being malicious (i.e. 1 - reputation).
+        """
+        if features_df.empty:
+            return pd.DataFrame(columns=["p_malicious"])
+        # Compute reputation for each row
+        reputations = [
+            self.calculate_enhanced_reputation(row.to_dict())
+            for _, row in features_df.iterrows()
+        ]
+        # Convert to malicious probability
+        malicious = [1.0 - r for r in reputations]
+        return pd.DataFrame({"p_malicious": malicious})
+

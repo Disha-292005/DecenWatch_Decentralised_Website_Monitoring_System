@@ -6,7 +6,7 @@ Integrates monitoring, trust engine, ML inference, and blockchain components
 import asyncio
 import uvicorn
 import logging
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Optional, Set, Union
 from datetime import datetime, timedelta
 from collections import deque
 import time
@@ -153,6 +153,8 @@ pending_reports: Dict[str, deque] = {}  # node_id → deque of unverified report
 MAX_PENDING_PER_SENDER: int = 100    # max buffered reports per unregistered sender
 MAX_PENDING_SENDERS: int = 200       # max distinct unregistered senders buffered
 PENDING_REPORT_TTL_S: float = 300.0  # buffered reports expire after 5 minutes
+MAX_BATCH_SIZE: int = 100             # max reports allowed in /reports/batch
+MAX_BATCH_BODY_BYTES: int = 1024 * 1024  # 1 MB body size limit for /reports/batch
 
 # Load deployed contract info for real blockchain integration
 CONTRACT_INFO = None
@@ -1192,102 +1194,179 @@ async def process_results(background_tasks: BackgroundTasks):
     return {"status": "processing_started"}
 
 # Phase 2: P2P Report Endpoints
-@app.post("/report")
-async def receive_peer_report(payload: dict, request: Request):
-    """
-    Receive signed monitoring report from peer node
-    
-    Args:
-        payload: Signed MonitoringReport as dictionary
-        request: HTTP request object to extract sender information
-        
-    Returns:
-        Status: accepted or rejected with reason
-    """
-    global peer_reports, peer_public_keys, banned_nodes, pending_reports
-    
+async def _process_single_report(payload: dict, sender_id: str) -> dict:
+    """Helper to verify and ingest a single monitoring report dictionary."""
+    global peer_reports, peer_public_keys, banned_nodes, pending_reports, epoch_manager
     try:
-        # Tag the report with who sent it (from HTTP header)
-        sender_id = request.headers.get("X-Node-ID", "unknown")
-        payload["received_from"] = sender_id
-        
-        # Extract node address from payload
         node_address = payload.get("node_address")
-        logger.info(f"Received report from node_address: {node_address} (sent by: {sender_id})")
-        
         if not node_address:
             return {"status": "rejected", "reason": "missing node_address"}
         
-        # CRITICAL: Check banned_nodes FIRST before any other processing
+        # Check banned_nodes
         if node_address in banned_nodes:
             logger.warning(f"Rejected report from banned node: {node_address}")
-            raise HTTPException(status_code=403, detail="node is banned")
+            return {"status": "banned", "reason": "node is banned"}
         
-        logger.info(f"Available peer_public_keys: {list(peer_public_keys.keys())}")
-        
-        # Check if we know this node's public key
+        # Check public key
         sender_pubkey = peer_public_keys.get(node_address)
-        logger.info(f"Found sender_pubkey for {node_address}: {sender_pubkey is not None}")
-        
         if not sender_pubkey:
-            # Buffer the report until the public key arrives.
-            # BOUNDED: per-sender cap + sender-count cap + TTL expiry so an
-            # unregistered sender cannot grow this buffer without bound.
             import time as _time
             _now = _time.monotonic()
             _queue = pending_reports.get(node_address)
             if _queue is None:
                 if len(pending_reports) >= MAX_PENDING_SENDERS:
-                    logger.warning(
-                        f"Rejecting buffered report from {node_address}: "
-                        f"too many pending senders ({len(pending_reports)} >= {MAX_PENDING_SENDERS})"
-                    )
                     return {"status": "rejected", "reason": "pending buffer sender limit reached"}
                 _queue = deque()
                 pending_reports[node_address] = _queue
             else:
-                # Drop expired entries for this sender (timeout enforcement)
                 while _queue and (_now - _queue[0][0]) > PENDING_REPORT_TTL_S:
                     _queue.popleft()
             if len(_queue) >= MAX_PENDING_PER_SENDER:
-                logger.warning(
-                    f"Rejecting buffered report from unregistered node {node_address}: "
-                    f"per-sender buffer full ({len(_queue)} >= {MAX_PENDING_PER_SENDER})"
-                )
                 return {"status": "rejected", "reason": "pending buffer full for sender"}
             _queue.append((_now, payload))
-            logger.info(f"Buffered report from unregistered node {node_address} (queue size: {len(_queue)})")
             return {"status": "buffered", "reason": "awaiting public key registration", "report_hash": payload.get("report_hash", "unknown")[:16]}
         
+        # Early dedup lookup before signature verification and parsing
+        if epoch_manager:
+            dedup_key = epoch_manager.get_dedup_key(payload)
+            if dedup_key and dedup_key in epoch_manager.seen_reports:
+                logger.info(f"Early dedup drop for {node_address}, epoch {dedup_key[0]}")
+                return {
+                    "status": "duplicate",
+                    "message": "duplicate report dropped",
+                    "report_hash": str(payload.get("report_hash", ""))[:16]
+                }
+
         # Convert payload to MonitoringReport
-        report = ReportVerifier.from_dict(payload)
-        
+        try:
+            report = ReportVerifier.from_dict(payload)
+        except ValueError as e:
+            logger.warning(f"Validation error for {node_address}: {e}")
+            return {"status": "rejected", "reason": str(e), "code": 400}
+
         # Verify signature
         try:
             is_valid = ReportVerifier.verify(report, sender_pubkey)
             if not is_valid:
                 logger.warning(f"Signature verification failed for {node_address}")
-                return {"status": "rejected", "reason": "invalid signature"}
+                return {"status": "rejected", "reason": "invalid signature", "report_hash": getattr(report, "report_hash", "")[:16]}
         except Exception as e:
             logger.error(f"Signature verification error for {node_address}: {e}")
-            return {"status": "rejected", "reason": f"verification error: {str(e)}"}
+            return {"status": "rejected", "reason": f"verification error: {str(e)}", "report_hash": getattr(report, "report_hash", "")[:16]}
         
-        # Store verified report in epoch_manager (Phase 3)
+        # Ingest into epoch_manager with dedup
         if epoch_manager:
-            await epoch_manager.add_report(asdict(report), is_own=False)
+            added = await epoch_manager.add_report(asdict(report), is_own=False)
+            if not added:
+                logger.info(f"Duplicate report dropped for {node_address}, epoch {report.epoch_id}")
+                return {"status": "duplicate", "message": "duplicate report dropped", "report_hash": report.report_hash[:16]}
             logger.info(f"Added peer report from {node_address} to epoch_manager for epoch {report.epoch_id}")
         else:
-            # Fallback to peer_reports for compatibility
             peer_reports.append(asdict(report))
             logger.info(f"Accepted report from {node_address} for epoch {report.epoch_id} (fallback to peer_reports)")
         
-        # Note: Consensus is now handled by epoch_manager - no immediate consensus check needed
-
         return {"status": "accepted", "report_hash": report.report_hash[:16]}
-        
     except Exception as e:
-        logger.error(f"Error processing peer report: {e}")
+        logger.error(f"Error processing single report: {e}")
         return {"status": "rejected", "reason": str(e)}
+
+@app.post("/report")
+async def receive_peer_report(payload: dict, request: Request):
+    """
+    Receive single signed monitoring report from peer node
+    """
+    if "epoch_id" not in payload or payload.get("epoch_id") is None:
+        raise HTTPException(status_code=400, detail="missing or null epoch_id")
+    sender_id = request.headers.get("X-Node-ID", "unknown")
+    payload["received_from"] = sender_id
+    res = await _process_single_report(payload, sender_id)
+    if res.get("status") == "banned":
+        raise HTTPException(status_code=403, detail="node is banned")
+    if res.get("status") == "rejected" and res.get("code") == 400:
+        raise HTTPException(status_code=400, detail=res.get("reason", "bad request"))
+    return res
+
+@app.post("/reports/batch")
+async def receive_peer_reports_batch(request: Request):
+    """
+    Receive a batch of signed monitoring reports from peer node.
+    Performs per-report signature verification and deduplication.
+    Enforces MAX_BATCH_SIZE (100) and request body size limit (1 MB).
+    """
+    sender_id = request.headers.get("X-Node-ID", "unknown")
+
+    # Check Content-Length header if present
+    content_length = request.headers.get("content-length")
+    if content_length:
+        try:
+            if int(content_length) > MAX_BATCH_BODY_BYTES:
+                raise HTTPException(
+                    status_code=413,
+                    detail=f"Request body size {content_length} bytes exceeds maximum limit of {MAX_BATCH_BODY_BYTES} bytes (1 MB)"
+                )
+        except ValueError:
+            pass
+
+    # Stream body with a running byte count and abort at 1 MB even without Content-Length
+    body_chunks = []
+    total_bytes = 0
+    async for chunk in request.stream():
+        total_bytes += len(chunk)
+        if total_bytes > MAX_BATCH_BODY_BYTES:
+            raise HTTPException(
+                status_code=413,
+                detail=f"Request body size exceeds maximum limit of {MAX_BATCH_BODY_BYTES} bytes (1 MB)"
+            )
+        body_chunks.append(chunk)
+    body_bytes = b"".join(body_chunks)
+
+    try:
+        payload = json.loads(body_bytes.decode("utf-8")) if body_bytes else {}
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=f"Malformed JSON: {e}")
+
+    if isinstance(payload, dict):
+        reports_list = payload.get("reports", [])
+    elif isinstance(payload, list):
+        reports_list = payload
+    else:
+        raise HTTPException(status_code=400, detail="Invalid batch payload: must be list or dict with 'reports'")
+
+    if len(reports_list) > MAX_BATCH_SIZE:
+        raise HTTPException(
+            status_code=413,
+            detail=f"Batch size {len(reports_list)} exceeds maximum limit of {MAX_BATCH_SIZE}"
+        )
+
+    results = []
+    accepted = 0
+    duplicates = 0
+    rejected = 0
+
+    for rep_dict in reports_list:
+        if not isinstance(rep_dict, dict):
+            results.append({"status": "rejected", "reason": "item is not a dictionary"})
+            rejected += 1
+            continue
+        rep_dict["received_from"] = sender_id
+        res = await _process_single_report(rep_dict, sender_id)
+        results.append(res)
+        st = res.get("status")
+        if st == "accepted":
+            accepted += 1
+        elif st == "duplicate":
+            duplicates += 1
+        else:
+            rejected += 1
+
+    return {
+        "status": "success",
+        "total": len(reports_list),
+        "accepted": accepted,
+        "duplicates": duplicates,
+        "rejected": rejected,
+        "results": results
+    }
 
 async def flush_pending_reports(node_id: str):
     """
@@ -1331,8 +1410,9 @@ async def flush_pending_reports(node_id: str):
             if is_valid:
                 # Store verified report in epoch_manager
                 if epoch_manager:
-                    await epoch_manager.add_report(asdict(report), is_own=False)
-                    verified_count += 1
+                    added = await epoch_manager.add_report(asdict(report), is_own=False)
+                    if added:
+                        verified_count += 1
                 else:
                     # Fallback to peer_reports
                     peer_reports.append(asdict(report))
