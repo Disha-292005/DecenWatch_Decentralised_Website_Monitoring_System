@@ -1,0 +1,53 @@
+{
+  "epoch_completion_p50_ms": 1393.0,
+  "epoch_completion_p95_ms": 4379.49999999999,
+  "messages_unbatched": 3800,
+  "messages_batched": 380,
+  "tx_per_epoch": 1,
+  "gas_per_epoch": 496553,
+  "evm_latency_ms": 21.5,
+  "cpu_pct_per_node": 25.1825,
+  "mem_mb_per_node": 324.0741666666666,
+  "tier_outcomes": [
+    {
+      "Target / Attack": "honest",
+      "Mean Quarantine %": "0.81%",
+      "Range Across Seeds": "[0.00%, 1.31%]"
+    },
+    {
+      "Target / Attack": "flaky",
+      "Mean Quarantine %": "0.10%",
+      "Range Across Seeds": "[0.00%, 0.51%]"
+    },
+    {
+      "Target / Attack": "blatant",
+      "Mean Quarantine %": "98.17%",
+      "Range Across Seeds": "[97.50%, 98.33%]"
+    },
+    {
+      "Target / Attack": "flapping",
+      "Mean Quarantine %": "97.00%",
+      "Range Across Seeds": "[95.83%, 98.33%]"
+    },
+    {
+      "Target / Attack": "onoff_periodic",
+      "Mean Quarantine %": "89.83%",
+      "Range Across Seeds": "[89.17%, 90.00%]"
+    },
+    {
+      "Target / Attack": "onoff_adaptive",
+      "Mean Quarantine %": "96.50%",
+      "Range Across Seeds": "[95.83%, 96.67%]"
+    },
+    {
+      "Target / Attack": "collusion",
+      "Mean Quarantine %": "10.00%",
+      "Range Across Seeds": "[0.00%, 50.00%]"
+    },
+    {
+      "Target / Attack": "subtle_drift",
+      "Mean Quarantine %": "2.00%",
+      "Range Across Seeds": "[0.00%, 5.00%]"
+    }
+  ]
+}

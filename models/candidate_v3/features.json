@@ -1,0 +1,14 @@
+[
+  "rel_node_latency",
+  "rel_node_latency_std",
+  "rel_node_latency_p95",
+  "rel_node_latency_max",
+  "rel_node_sudden_change",
+  "rel_peer_latency",
+  "rel_peer_latency_max",
+  "rel_peer_latency_std",
+  "failure_rate",
+  "peer_agreement_rate",
+  "max_url_disagreement",
+  "verdict_flip_frequency"
+]

@@ -1,0 +1,172 @@
+{
+  "max_honest_flag_rate_std": 0.11666666666666667,
+  "max_honest_flag_rate_wide": 0.13333333333333333,
+  "worst_node_info_std": {
+    "attack": "honest_only",
+    "seed": 2019,
+    "node": "node_9",
+    "rate": 0.11666666666666667
+  },
+  "worst_node_info_wide": {
+    "attack": "subtle_drift",
+    "seed": 2019,
+    "node": "node_9",
+    "rate": 0.13333333333333333
+  },
+  "global_honest_flag_std": 0.005997575206486323,
+  "global_flaky_flag_std": 0.03108024691358025,
+  "table1_heldout_bootstrap": [
+    {
+      "Attack Type": "honest_only",
+      "AUC v3 (Platt) [95% CI]": "N/A",
+      "Detection Rate (<0.80)": "N/A",
+      "Honest <0.80 %": "0.60% [0.52%, 0.69%]",
+      "Flaky <0.80 %": "2.13% [1.62%, 2.71%]"
+    },
+    {
+      "Attack Type": "flaky",
+      "AUC v3 (Platt) [95% CI]": "N/A",
+      "Detection Rate (<0.80)": "N/A",
+      "Honest <0.80 %": "0.60% [0.51%, 0.70%]",
+      "Flaky <0.80 %": "2.80% [2.16%, 3.58%]"
+    },
+    {
+      "Attack Type": "blatant",
+      "AUC v3 (Platt) [95% CI]": "0.9993 [0.9991, 0.9995]",
+      "Detection Rate (<0.80)": "99.04% [98.9%, 99.2%]",
+      "Honest <0.80 %": "0.62% [0.52%, 0.72%]",
+      "Flaky <0.80 %": "3.41% [2.42%, 4.65%]"
+    },
+    {
+      "Attack Type": "subtle_drift",
+      "AUC v3 (Platt) [95% CI]": "0.9503 [0.9414, 0.9583]",
+      "Detection Rate (<0.80)": "63.61% [58.1%, 68.4%]",
+      "Honest <0.80 %": "0.60% [0.50%, 0.70%]",
+      "Flaky <0.80 %": "3.36% [2.37%, 4.61%]"
+    },
+    {
+      "Attack Type": "flapping",
+      "AUC v3 (Platt) [95% CI]": "1.0000 [1.0000, 1.0000]",
+      "Detection Rate (<0.80)": "100.00% [100.0%, 100.0%]",
+      "Honest <0.80 %": "0.60% [0.50%, 0.69%]",
+      "Flaky <0.80 %": "3.34% [2.37%, 4.57%]"
+    },
+    {
+      "Attack Type": "onoff_periodic",
+      "AUC v3 (Platt) [95% CI]": "0.9748 [0.9709, 0.9783]",
+      "Detection Rate (<0.80)": "89.63% [89.4%, 89.8%]",
+      "Honest <0.80 %": "0.59% [0.49%, 0.69%]",
+      "Flaky <0.80 %": "3.35% [2.37%, 4.57%]"
+    },
+    {
+      "Attack Type": "onoff_adaptive",
+      "AUC v3 (Platt) [95% CI]": "1.0000 [1.0000, 1.0000]",
+      "Detection Rate (<0.80)": "100.00% [100.0%, 100.0%]",
+      "Honest <0.80 %": "0.59% [0.49%, 0.69%]",
+      "Flaky <0.80 %": "3.37% [2.40%, 4.62%]"
+    },
+    {
+      "Attack Type": "collusion",
+      "AUC v3 (Platt) [95% CI]": "0.9947 [0.9935, 0.9959]",
+      "Detection Rate (<0.80)": "92.93% [92.4%, 93.5%]",
+      "Honest <0.80 %": "0.59% [0.49%, 0.68%]",
+      "Flaky <0.80 %": "3.47% [2.33%, 5.00%]"
+    }
+  ],
+  "table2_cluster_item3": [
+    {
+      "Target / Attack Role": "honest",
+      "Mean Quarantine %": "0.00%",
+      "Max per Seed %": "0.00%",
+      "Range [Min, Max]": "[0.00%, 0.00%]"
+    },
+    {
+      "Target / Attack Role": "flaky",
+      "Mean Quarantine %": "0.10%",
+      "Max per Seed %": "0.49%",
+      "Range [Min, Max]": "[0.00%, 0.49%]"
+    },
+    {
+      "Target / Attack Role": "blatant",
+      "Mean Quarantine %": "97.89%",
+      "Max per Seed %": "98.33%",
+      "Range [Min, Max]": "[97.78%, 98.33%]"
+    },
+    {
+      "Target / Attack Role": "flapping",
+      "Mean Quarantine %": "98.11%",
+      "Max per Seed %": "98.33%",
+      "Range [Min, Max]": "[97.78%, 98.33%]"
+    },
+    {
+      "Target / Attack Role": "onoff_periodic",
+      "Mean Quarantine %": "90.00%",
+      "Max per Seed %": "90.00%",
+      "Range [Min, Max]": "[90.00%, 90.00%]"
+    },
+    {
+      "Target / Attack Role": "onoff_adaptive",
+      "Mean Quarantine %": "98.33%",
+      "Max per Seed %": "98.33%",
+      "Range [Min, Max]": "[98.33%, 98.33%]"
+    },
+    {
+      "Target / Attack Role": "collusion",
+      "Mean Quarantine %": "93.33%",
+      "Max per Seed %": "93.33%",
+      "Range [Min, Max]": "[93.33%, 93.33%]"
+    },
+    {
+      "Target / Attack Role": "subtle_drift",
+      "Mean Quarantine %": "50.00%",
+      "Max per Seed %": "65.00%",
+      "Range [Min, Max]": "[45.00%, 65.00%]"
+    }
+  ],
+  "table3_peer_relative_rule": [
+    {
+      "Attack": "blatant",
+      "Standard T_S=0.60 Catch %": "97.89%",
+      "Peer-Relative Rule Catch %": "68.33%",
+      "Combined Catch %": "97.89%",
+      "Node Catch Rate (Combined)": "100.00%"
+    },
+    {
+      "Attack": "flapping",
+      "Standard T_S=0.60 Catch %": "98.11%",
+      "Peer-Relative Rule Catch %": "68.33%",
+      "Combined Catch %": "98.11%",
+      "Node Catch Rate (Combined)": "100.00%"
+    },
+    {
+      "Attack": "onoff_periodic",
+      "Standard T_S=0.60 Catch %": "90.00%",
+      "Peer-Relative Rule Catch %": "60.00%",
+      "Combined Catch %": "90.00%",
+      "Node Catch Rate (Combined)": "100.00%"
+    },
+    {
+      "Attack": "onoff_adaptive",
+      "Standard T_S=0.60 Catch %": "98.33%",
+      "Peer-Relative Rule Catch %": "68.33%",
+      "Combined Catch %": "98.33%",
+      "Node Catch Rate (Combined)": "100.00%"
+    },
+    {
+      "Attack": "collusion",
+      "Standard T_S=0.60 Catch %": "93.33%",
+      "Peer-Relative Rule Catch %": "63.33%",
+      "Combined Catch %": "93.33%",
+      "Node Catch Rate (Combined)": "100.00%"
+    },
+    {
+      "Attack": "subtle_drift",
+      "Standard T_S=0.60 Catch %": "50.00%",
+      "Peer-Relative Rule Catch %": "31.44%",
+      "Combined Catch %": "51.22%",
+      "Node Catch Rate (Combined)": "86.67%"
+    }
+  ],
+  "honest_false_quar_peer": 0.0,
+  "flaky_false_quar_peer": 0.0
+}

@@ -1,0 +1,18 @@
+[
+  {
+    "component": "Candidate Detector (RF-14 + Calibrator)",
+    "import_time_ms": 1285.7716000289656,
+    "memory_mb": 115.7265625,
+    "p50_us": 211.9,
+    "p95_us": 239.70499999999993,
+    "p99_us": 304.6090000000002
+  },
+  {
+    "component": "PPO Discrete Policy (Actor-Critic NN)",
+    "import_time_ms": 3.512199968099594,
+    "memory_mb": 1.0859375,
+    "p50_us": 80.4,
+    "p95_us": 101.6,
+    "p99_us": 134.5
+  }
+]

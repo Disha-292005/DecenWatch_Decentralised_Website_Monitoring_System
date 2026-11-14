@@ -52,6 +52,16 @@ node_service/epoch_data_*.db
 node_service/epoch_data_*.db-journal
 node_service/reputation_state_*.json
 node_service/runtime_history_*.json
+reputation.json
+reputation_state_*.json
+runtime_history_*.json
+
+# ============================================================
+# RL CACHE AND DATA
+# ============================================================
+rl/cache_v2_data/
+rl/cache_data/
+*.pkl
 
 # ============================================================
 # SQLITE DATABASES

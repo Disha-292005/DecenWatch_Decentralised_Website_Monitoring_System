@@ -1,0 +1,52 @@
+{
+  "posts": {
+    "N": 20,
+    "W": 10,
+    "unbatched_posts": 3800,
+    "batched_posts": 380,
+    "reduction_factor": 10.0,
+    "api_batch_status": 200,
+    "api_batch_accepted": 10
+  },
+  "latencies": {
+    "samples": 30,
+    "shipped_mean": 160.67484666670376,
+    "shipped_p50": 150.0721499996871,
+    "shipped_p95": 229.9470150000614,
+    "cand_mean": 183.8215033333654,
+    "cand_p50": 172.2254500004965,
+    "cand_p95": 261.91818499951273,
+    "overhead_p50": 22.153300000809395,
+    "overhead_p95": 31.97116999945132
+  },
+  "duplicates": {
+    "status1": 200,
+    "status2": 200,
+    "count_before": 0,
+    "count_after_first": 1,
+    "count_after_retry": 1,
+    "double_counted": false
+  },
+  "freeze": {
+    "stale_epoch_case": {
+      "label": "stale epoch rejected",
+      "claimed_epoch": 10000000,
+      "current_epoch": 29910508,
+      "http_status": 200,
+      "direct_accepted": false,
+      "current_epoch_unchanged": true
+    },
+    "freeze_attack_case": {
+      "label": "future epoch freeze attack rejected",
+      "claimed_epoch": 30910508,
+      "current_epoch_before": 29910508,
+      "current_epoch_after": 29910508,
+      "http_status": 200,
+      "direct_accepted": false,
+      "rejected": true,
+      "current_epoch_unchanged": true,
+      "seen_reports_not_pruned": true,
+      "honest_accepted_afterwards": true
+    }
+  }
+}
