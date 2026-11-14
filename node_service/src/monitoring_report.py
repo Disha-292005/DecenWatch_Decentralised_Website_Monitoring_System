@@ -12,7 +12,7 @@ import json
 import os
 import time
 from dataclasses import dataclass, field, asdict
-from typing import Optional
+from typing import Optional, Dict, Any
 
 # Cryptography imports
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
@@ -55,6 +55,9 @@ class MonitoringReport:
     
     # Version for compatibility
     version: int = 1
+    
+    # Optional metadata (e.g. model hash for shadow consensus)
+    metadata: Optional[Dict[str, Any]] = None
     
     def canonical_payload(self) -> bytes:
         """
@@ -216,7 +219,7 @@ class ReportVerifier:
         valid_fields = [
             'url', 'epoch_id', 'response_ms', 'status_code', 
             'ssl_valid', 'content_hash', 'is_reachable', 
-            'node_address', 'timestamp', 'version'
+            'node_address', 'timestamp', 'version', 'metadata'
         ]
         
         for key in valid_fields:

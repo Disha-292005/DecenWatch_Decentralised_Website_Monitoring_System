@@ -119,12 +119,15 @@ class EnhancedMLConsensusEngine:
         self.iso_use_rf_scaler = False  # set by load_enhanced_models when use_rf_scaler flag found
         self.models_loaded = False
         
-        # Candidate A ML Model (SHADOW mode)
+        # Candidate v3 ML Model (SHADOW mode)
         self.candidate_model = None
         self.candidate_calibrator = None
         self.candidate_features = []
         self.candidate_loaded = False
+        self.candidate_model_hash = ""
         self.shadow_candidate_scores = {}
+        self.shadow_ewma_reputations = {}
+        self.candidate_v3_extractor = None
         
         # Feature columns
         self.rf_feature_cols = []
@@ -505,40 +508,68 @@ class EnhancedMLConsensusEngine:
             logger.info(f"Behavioral features: {len(self.behavioral_cols)}")
             logger.info(f"Scaler fitted: {self.scaler_fitted}")
             
-            # Load Candidate A models (SHADOW mode)
+            # Load Candidate v3 models (SHADOW mode)
             try:
                 cand_possible_paths = [
-                    os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'models', 'candidate')),
-                    os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'models', 'candidate')),
-                    os.path.abspath(os.path.join(os.getcwd(), 'models', 'candidate'))
+                    os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'models', 'candidate_v3')),
+                    os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'models', 'candidate_v3')),
+                    os.path.abspath(os.path.join(os.getcwd(), 'models', 'candidate_v3'))
                 ]
                 cand_path = None
                 for cp in cand_possible_paths:
-                    if os.path.exists(cp) and os.path.isfile(os.path.join(cp, 'model_14feat.joblib')):
+                    if os.path.exists(cp) and os.path.isfile(os.path.join(cp, 'model_v3.joblib')):
                         cand_path = cp
                         break
                 
                 if cand_path:
-                    self.candidate_model = joblib.load(os.path.join(cand_path, 'model_14feat.joblib'))
-                    self.candidate_calibrator = joblib.load(os.path.join(cand_path, 'calibrator_14feat.joblib'))
+                    import __main__
+                    try:
+                        from rl.train_detector_v3 import PlattCalibrator, DetectorFeatureExtractorV3, FEATURES_V3
+                    except ImportError:
+                        # Fallback import if running from different working dir
+                        sys_path_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+                        if sys_path_root not in sys.path:
+                            sys.path.insert(0, sys_path_root)
+                        from rl.train_detector_v3 import PlattCalibrator, DetectorFeatureExtractorV3, FEATURES_V3
+                    
+                    if not hasattr(__main__, 'PlattCalibrator'):
+                        __main__.PlattCalibrator = PlattCalibrator
+                    
+                    model_v3_file = os.path.join(cand_path, 'model_v3.joblib')
+                    cal_v3_file = os.path.join(cand_path, 'calibrator_v3.joblib')
+                    
+                    with open(model_v3_file, 'rb') as f1, open(cal_v3_file, 'rb') as f2:
+                        hasher = hashlib.sha256()
+                        hasher.update(f1.read())
+                        hasher.update(f2.read())
+                        self.candidate_model_hash = hasher.hexdigest()
+                    
+                    self.candidate_model = joblib.load(model_v3_file)
+                    self.candidate_calibrator = joblib.load(cal_v3_file)
+                    
+                    # Keep the assertion that P(honest) is column [:, 1]
+                    assert list(self.candidate_model.classes_) == [0, 1] or self.candidate_model.classes_[1] == 1, (
+                        f"Candidate v3 classes must have index 1 as P(honest), got {self.candidate_model.classes_}"
+                    )
+                    
                     features_json_path = os.path.join(cand_path, 'features.json')
                     if os.path.exists(features_json_path):
                         with open(features_json_path, 'r') as f:
                             f_data = json.load(f)
-                            self.candidate_features = f_data.get('features_14', [])
+                            if isinstance(f_data, list):
+                                self.candidate_features = f_data
+                            elif isinstance(f_data, dict):
+                                self.candidate_features = f_data.get('features', f_data.get('features_14', []))
                     if not self.candidate_features:
-                        self.candidate_features = [
-                            "avg_latency", "latency_var", "std_latency", "skewness", "kurtosis",
-                            "p95_latency", "max_latency", "failure_rate", "peer_agreement_rate",
-                            "ssl_accuracy", "avg_rt_error", "report_consistency", "sudden_change_score",
-                            "rt_consistency"
-                        ]
+                        self.candidate_features = list(FEATURES_V3)
+                        
+                    self.candidate_v3_extractor = DetectorFeatureExtractorV3(history_window_size=self.history_window_size)
                     self.candidate_loaded = True
-                    logger.info(f"✅ Loaded Candidate A model (14 features) in SHADOW mode from {cand_path}")
+                    logger.info(f"✅ Loaded Candidate v3 model (12 scale-invariant features, hash={self.candidate_model_hash[:16]}...) in SHADOW mode from {cand_path}")
                 else:
                     self.candidate_loaded = False
             except Exception as ce:
-                logger.warning(f"Failed to load Candidate A model: {ce}; shadow scoring disabled")
+                logger.warning(f"Failed to load Candidate v3 model: {ce}; shadow scoring disabled")
                 self.candidate_loaded = False
             
         except Exception as e:
@@ -547,7 +578,7 @@ class EnhancedMLConsensusEngine:
     
     def calculate_candidate_score(self, features: Dict) -> Tuple[float, float]:
         """
-        Compute Candidate A score in SHADOW mode for a single feature dictionary.
+        Compute Candidate v3 score in SHADOW mode for a single feature dictionary.
         
         Args:
             features: Dictionary containing feature values
@@ -556,7 +587,7 @@ class EnhancedMLConsensusEngine:
             Tuple[float, float]: (p_honest_raw, calibrated_score)
             
         NOTE:
-            In model_14feat, class labels are [0, 1] where 0 = malicious, 1 = honest.
+            In model_v3, class labels are [0, 1] where 0 = malicious, 1 = honest.
             The P(honest) probability is strictly at column index 1.
         """
         if not self.candidate_loaded or self.candidate_model is None:
@@ -570,7 +601,7 @@ class EnhancedMLConsensusEngine:
         p_honest_raw = float(probs[0, 1])
         
         if self.candidate_calibrator is not None:
-            calibrated = float(self.candidate_calibrator.predict([p_honest_raw])[0])
+            calibrated = float(self.candidate_calibrator.predict(np.array([p_honest_raw]))[0])
         else:
             calibrated = p_honest_raw
             
@@ -1226,17 +1257,46 @@ class EnhancedMLConsensusEngine:
             self.node_id, epoch_id, len(all_node_ids), _t_batch_ms,
         )
         
-        # Candidate A in SHADOW mode: compute scores alongside shipped pipeline (do NOT use for decisions)
+        # Model hash check: inspect report metadata for peer candidate model hashes
+        if self.candidate_loaded and self.candidate_model_hash:
+            for r in reports:
+                sender = r.get("node_address") or r.get("node_id") or r.get("sender_id") or "unknown"
+                meta = r.get("metadata")
+                peer_hash = None
+                if isinstance(meta, dict):
+                    peer_hash = meta.get("model_hash")
+                elif r.get("model_hash"):
+                    peer_hash = r.get("model_hash")
+                if peer_hash and peer_hash != self.candidate_model_hash:
+                    logger.warning(
+                        "MODEL_HASH_MISMATCH: Peer %s model hash %s does not match local candidate hash %s (shadow mode)",
+                        sender, peer_hash, self.candidate_model_hash
+                    )
+
+        # Candidate v3 in SHADOW mode: compute scores alongside shipped pipeline (do NOT use for decisions)
         cand_scores_by_node = {}
         if self.candidate_loaded and self.candidate_model is not None and all_node_ids:
             try:
+                if self.candidate_v3_extractor is None:
+                    try:
+                        from rl.train_detector_v3 import DetectorFeatureExtractorV3
+                    except ImportError:
+                        sys_path_root = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+                        if sys_path_root not in sys.path:
+                            sys.path.insert(0, sys_path_root)
+                        from rl.train_detector_v3 import DetectorFeatureExtractorV3
+                    self.candidate_v3_extractor = DetectorFeatureExtractorV3(history_window_size=self.history_window_size)
+
+                v3_features = self.candidate_v3_extractor.extract_epoch_features(reports)
+
                 cand_matrix = []
                 for sender_id in all_node_ids:
-                    f_dict = node_features_dict.get(sender_id, {})
+                    f_dict = v3_features.get(sender_id, {})
                     cand_matrix.append([float(f_dict.get(c, 0.0)) for c in self.candidate_features])
                 
                 cand_probs = self.candidate_model.predict_proba(cand_matrix)
-                # CRITICAL FIX: Column index 1 is P(honest), class 1. Column index 0 is P(malicious), class 0.
+                # CRITICAL: Keep assertion that P(honest) is column [:, 1]
+                assert self.candidate_model.classes_[1] == 1, "P(honest) must be column index 1"
                 cand_p_honest = cand_probs[:, 1]
                 if self.candidate_calibrator is not None:
                     cand_calibrated = self.candidate_calibrator.predict(cand_p_honest)
@@ -1245,13 +1305,32 @@ class EnhancedMLConsensusEngine:
                 
                 for idx, sender_id in enumerate(all_node_ids):
                     c_val = float(np.clip(cand_calibrated[idx], 0.0, 1.0))
+                    p_h = float(cand_p_honest[idx])
+
+                    # Update shadow EWMA state (alpha=0.30, T_S=0.60)
+                    if sender_id not in self.shadow_ewma_reputations:
+                        shadow_ewma = c_val
+                    else:
+                        shadow_ewma = (0.30 * c_val) + (0.70 * self.shadow_ewma_reputations[sender_id])
+                    self.shadow_ewma_reputations[sender_id] = shadow_ewma
+
+                    # Hypothetical tier at alpha=0.30, T_S=0.60
+                    if shadow_ewma > 0.60:
+                        hypothetical_tier = "PRIMARY"
+                    elif shadow_ewma > 0.20:
+                        hypothetical_tier = "QUARANTINE"
+                    else:
+                        hypothetical_tier = "SLASHED"
+
                     cand_scores_by_node[sender_id] = {
-                        "p_honest": float(cand_p_honest[idx]),
-                        "score": c_val
+                        "p_honest": p_h,
+                        "score": c_val,
+                        "shadow_ewma": shadow_ewma,
+                        "hypothetical_tier": hypothetical_tier
                     }
                     self.shadow_candidate_scores[sender_id] = c_val
             except Exception as ce:
-                logger.warning(f"Error computing Candidate A shadow scores: {ce}")
+                logger.warning(f"Error computing Candidate v3 shadow scores: {ce}")
 
         # High Performance Pass 3: Apply smoothing and policies
         for i, sender_id in enumerate(all_node_ids):
@@ -1284,8 +1363,13 @@ class EnhancedMLConsensusEngine:
             )
             if _cand_info:
                 logger.info(
-                    "SHADOW_EVAL epoch=%s node=%s shipped_score=%.4f candidate_score=%.4f (cand_p_honest=%.4f)",
-                    epoch_id, sender_id, reputation, _cand_info.get("score", float("nan")), _cand_info.get("p_honest", float("nan"))
+                    "SHADOW_EVAL epoch=%s node=%s shipped_score=%.4f candidate_v3_score=%.4f candidate_score=%.4f (cand_p_honest=%.4f) shadow_ewma=%.4f hypothetical_tier=%s",
+                    epoch_id, sender_id, reputation,
+                    _cand_info.get("score", float("nan")),
+                    _cand_info.get("score", float("nan")),
+                    _cand_info.get("p_honest", float("nan")),
+                    _cand_info.get("shadow_ewma", float("nan")),
+                    _cand_info.get("hypothetical_tier", "UNKNOWN")
                 )
             
             # Store in results
@@ -1299,6 +1383,9 @@ class EnhancedMLConsensusEngine:
             results['shard_distribution'][mitigation.shard] += 1
             
         results['shadow_candidate_scores'] = self.shadow_candidate_scores.copy()
+        results['shadow_ewma_reputations'] = self.shadow_ewma_reputations.copy()
+        results['shadow_details'] = cand_scores_by_node.copy()
+        results['metadata'] = {'model_hash': self.candidate_model_hash}
         results['processing_time_ms'] = (time.time() - start_time) * 1000
         
         # --- HUMAN READABLE SUMMARY ---

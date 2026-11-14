@@ -573,6 +573,20 @@ class EpochManager:
                 logger.warning(f"Rejected report from {report.get('node_address', 'unknown')}: invalid signature")
                 return False
         
+        # Shadow mode model hash check: warn on mismatch with peer hash
+        if hasattr(self, 'ml_consensus_engine') and self.ml_consensus_engine and getattr(self.ml_consensus_engine, 'candidate_model_hash', None):
+            meta = report.get('metadata')
+            peer_hash = None
+            if isinstance(meta, dict):
+                peer_hash = meta.get('model_hash')
+            elif report.get('model_hash'):
+                peer_hash = report.get('model_hash')
+            if peer_hash and peer_hash != self.ml_consensus_engine.candidate_model_hash:
+                logger.warning(
+                    f"MODEL_HASH_MISMATCH: Peer {report.get('node_address', 'unknown')} reported model_hash={peer_hash} "
+                    f"which mismatches local candidate_model_hash={self.ml_consensus_engine.candidate_model_hash}"
+                )
+        
         current_epoch = self.get_current_epoch()
         raw_epoch = report.get("epoch_id")
         if raw_epoch is None:
@@ -1105,7 +1119,8 @@ class EpochManager:
             "voting_type": "reputation_weighted",
             "blockchain_committed": False,
             "blockchain_tx": None,
-            "mined_block": mined_block
+            "mined_block": mined_block,
+            "metadata": {"model_hash": getattr(self.ml_consensus_engine, "candidate_model_hash", "")} if self.ml_consensus_engine else {}
         }
         
         # Finalize and sync state locally
