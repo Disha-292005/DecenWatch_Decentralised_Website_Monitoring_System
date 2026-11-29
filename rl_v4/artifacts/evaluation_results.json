@@ -1,0 +1,1002 @@
+{
+  "evaluation_timestamp": "2026-11-29 12:18:05",
+  "n_heldout_scenarios": 200,
+  "main_threat_model": {
+    "static_defaults": {
+      "mean_reward": 33.315534313725486,
+      "ci_95": [
+        28.347435539215688,
+        38.14776485906862
+      ],
+      "mean_r_containment": 33.34641666666666,
+      "mean_r_honest_fq": -0.014215686274509802,
+      "mean_r_flaky_fq": -0.016666666666666666,
+      "mean_r_action_delta": 0.0,
+      "mean_containment": 0.3850416666666667,
+      "mean_honest_fq": 1.1846405228758169e-05,
+      "mean_flaky_fq": 2.7777777777777776e-05,
+      "median_detection_delay": 18.0,
+      "p95_detection_delay": 60.0,
+      "by_attack": {
+        "blatant": {
+          "mean_reward": 63.39520833333332,
+          "mean_containment": 0.7516666666666666,
+          "median_delay": 5.5,
+          "p95_delay": 17.150000000000002,
+          "n_scenarios": 20
+        },
+        "collusion": {
+          "mean_reward": 72.04729166666667,
+          "mean_containment": 0.82875,
+          "median_delay": 6.0,
+          "p95_delay": 7.0,
+          "n_scenarios": 20
+        },
+        "flaky_only": {
+          "mean_reward": 0.0,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "flapping": {
+          "mean_reward": 85.23562499999998,
+          "mean_containment": 0.963958333333333,
+          "median_delay": 3.0,
+          "p95_delay": 3.0,
+          "n_scenarios": 20
+        },
+        "honest_only": {
+          "mean_reward": -0.058823529411764705,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "periodic_onoff": {
+          "mean_reward": 1.7689583333333334,
+          "mean_containment": 0.0175,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "reactive": {
+          "mean_reward": 0.0,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "slow_poison": {
+          "mean_reward": 0.11166666666666666,
+          "mean_containment": 0.0012499999999999998,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "subtle_drift": {
+          "mean_reward": 73.99937500000001,
+          "mean_containment": 0.859375,
+          "median_delay": 7.0,
+          "p95_delay": 8.0,
+          "n_scenarios": 20
+        },
+        "threshold_prober": {
+          "mean_reward": 36.65604166666667,
+          "mean_containment": 0.42791666666666667,
+          "median_delay": 18.0,
+          "p95_delay": 19.05,
+          "n_scenarios": 20
+        }
+      },
+      "collusion_summary": {
+        "median_capture_epoch": 6.0,
+        "p95_capture_epoch": 7.0,
+        "mean_containment": 0.82875
+      }
+    },
+    "best_static": {
+      "mean_reward": 36.310918514492045,
+      "ci_95": [
+        31.16349872500865,
+        41.344075595676784
+      ],
+      "mean_r_containment": 37.023583333333335,
+      "mean_r_honest_fq": -0.26266481884128945,
+      "mean_r_flaky_fq": -0.45,
+      "mean_r_action_delta": 0.0,
+      "mean_containment": 0.427125,
+      "mean_honest_fq": 0.00021888734903440787,
+      "mean_flaky_fq": 0.00075,
+      "median_detection_delay": 17.5,
+      "p95_detection_delay": 60.0,
+      "by_attack": {
+        "blatant": {
+          "mean_reward": 72.87259081196581,
+          "mean_containment": 0.8556250000000001,
+          "median_delay": 5.0,
+          "p95_delay": 10.100000000000001,
+          "n_scenarios": 20
+        },
+        "collusion": {
+          "mean_reward": 79.83645833333333,
+          "mean_containment": 0.9197916666666666,
+          "median_delay": 5.5,
+          "p95_delay": 6.050000000000001,
+          "n_scenarios": 20
+        },
+        "flaky_only": {
+          "mean_reward": -1.1714285714285715,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "flapping": {
+          "mean_reward": 82.84604166666665,
+          "mean_containment": 0.9629166666666664,
+          "median_delay": 3.0,
+          "p95_delay": 3.0,
+          "n_scenarios": 20
+        },
+        "honest_only": {
+          "mean_reward": -0.3367269984917044,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "periodic_onoff": {
+          "mean_reward": 6.273636363636363,
+          "mean_containment": 0.07395833333333333,
+          "median_delay": 9.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "reactive": {
+          "mean_reward": -0.2111111111111111,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "slow_poison": {
+          "mean_reward": -0.8700757575757574,
+          "mean_containment": 0.006458333333333334,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "subtle_drift": {
+          "mean_reward": 76.88193181818181,
+          "mean_containment": 0.8935416666666665,
+          "median_delay": 7.0,
+          "p95_delay": 8.0,
+          "n_scenarios": 20
+        },
+        "threshold_prober": {
+          "mean_reward": 46.98786858974359,
+          "mean_containment": 0.5589583333333332,
+          "median_delay": 18.0,
+          "p95_delay": 19.05,
+          "n_scenarios": 20
+        }
+      },
+      "collusion_summary": {
+        "median_capture_epoch": 5.5,
+        "p95_capture_epoch": 6.050000000000001,
+        "mean_containment": 0.9197916666666666
+      }
+    },
+    "pid_controller": {
+      "mean_reward": 32.818475114309294,
+      "ci_95": [
+        27.896304264535676,
+        37.5880357288198
+      ],
+      "mean_r_containment": 32.923541666666665,
+      "mean_r_honest_fq": 0.0,
+      "mean_r_flaky_fq": -0.09999999999999998,
+      "mean_r_action_delta": -0.005066552357375622,
+      "mean_containment": 0.3828958333333334,
+      "mean_honest_fq": 0.0,
+      "mean_flaky_fq": 0.00016666666666666666,
+      "median_detection_delay": 40.5,
+      "p95_detection_delay": 60.0,
+      "by_attack": {
+        "blatant": {
+          "mean_reward": 64.31628660787644,
+          "mean_containment": 0.7652083333333334,
+          "median_delay": 9.0,
+          "p95_delay": 18.05,
+          "n_scenarios": 20
+        },
+        "collusion": {
+          "mean_reward": 70.1422777347515,
+          "mean_containment": 0.8097916666666667,
+          "median_delay": 6.5,
+          "p95_delay": 8.100000000000001,
+          "n_scenarios": 20
+        },
+        "flaky_only": {
+          "mean_reward": -0.0043403982669115064,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "flapping": {
+          "mean_reward": 83.40101877902946,
+          "mean_containment": 0.9483333333333333,
+          "median_delay": 4.0,
+          "p95_delay": 4.0,
+          "n_scenarios": 20
+        },
+        "honest_only": {
+          "mean_reward": -0.00473817102611065,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "periodic_onoff": {
+          "mean_reward": 0.28674502199391527,
+          "mean_containment": 0.0027083333333333334,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "reactive": {
+          "mean_reward": -0.003657041296362877,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "slow_poison": {
+          "mean_reward": -0.8380860442717871,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "subtle_drift": {
+          "mean_reward": 72.56534965661665,
+          "mean_containment": 0.8479166666666667,
+          "median_delay": 8.0,
+          "p95_delay": 9.05,
+          "n_scenarios": 20
+        },
+        "threshold_prober": {
+          "mean_reward": 38.32389499768615,
+          "mean_containment": 0.45499999999999996,
+          "median_delay": 19.0,
+          "p95_delay": 21.0,
+          "n_scenarios": 20
+        }
+      },
+      "collusion_summary": {
+        "median_capture_epoch": 6.5,
+        "p95_capture_epoch": 8.100000000000001,
+        "mean_containment": 0.8097916666666667
+      }
+    },
+    "per_attack_static": {
+      "mean_reward": 34.750888597513594,
+      "ci_95": [
+        29.720945947455323,
+        39.65848861693861
+      ],
+      "mean_r_containment": 35.28670833333333,
+      "mean_r_honest_fq": -0.2524864024864025,
+      "mean_r_flaky_fq": -0.28333333333333327,
+      "mean_r_action_delta": 0.0,
+      "mean_containment": 0.4044791666666667,
+      "mean_honest_fq": 0.0002104053354053354,
+      "mean_flaky_fq": 0.00047222222222222213,
+      "median_detection_delay": 18.0,
+      "p95_detection_delay": 60.0,
+      "by_attack": {
+        "blatant": {
+          "mean_reward": 71.90755778943279,
+          "mean_containment": 0.8633333333333335,
+          "median_delay": 3.5,
+          "p95_delay": 8.250000000000004,
+          "n_scenarios": 20
+        },
+        "collusion": {
+          "mean_reward": 71.38520833333332,
+          "mean_containment": 0.8258333333333333,
+          "median_delay": 6.0,
+          "p95_delay": 8.0,
+          "n_scenarios": 20
+        },
+        "flaky_only": {
+          "mean_reward": 0.0,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "flapping": {
+          "mean_reward": 86.28467414529914,
+          "mean_containment": 0.9783333333333335,
+          "median_delay": 2.0,
+          "p95_delay": 2.0,
+          "n_scenarios": 20
+        },
+        "honest_only": {
+          "mean_reward": 0.0,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "periodic_onoff": {
+          "mean_reward": 5.2776325757575755,
+          "mean_containment": 0.05625,
+          "median_delay": 9.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "reactive": {
+          "mean_reward": 0.0,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "slow_poison": {
+          "mean_reward": 0.22409722222222217,
+          "mean_containment": 0.007916666666666667,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "subtle_drift": {
+          "mean_reward": 76.98200757575756,
+          "mean_containment": 0.9020833333333333,
+          "median_delay": 6.0,
+          "p95_delay": 7.050000000000001,
+          "n_scenarios": 20
+        },
+        "threshold_prober": {
+          "mean_reward": 35.44770833333333,
+          "mean_containment": 0.41104166666666664,
+          "median_delay": 18.0,
+          "p95_delay": 20.0,
+          "n_scenarios": 20
+        }
+      },
+      "collusion_summary": {
+        "median_capture_epoch": 6.0,
+        "p95_capture_epoch": 8.0,
+        "mean_containment": 0.8258333333333333
+      }
+    },
+    "contextual_bandit": {
+      "mean_reward": 34.76885303491305,
+      "std_reward": 1.4097517443274494,
+      "ci_95": [
+        32.15233072682714,
+        36.52641751851227
+      ],
+      "mean_honest_fq": 0.000592666000257912,
+      "mean_containment": 0.4141354166666666,
+      "n_seeds": 10,
+      "seeds": [
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ]
+    },
+    "ppo_discrete": {
+      "mean_reward": 34.89522919340793,
+      "std_reward": 0.0,
+      "best_seed": 42,
+      "best_seed_reward": 34.89522919340793,
+      "worst_seed": 42,
+      "worst_seed_reward": 34.89522919340793,
+      "ci_95": [
+        29.711735774217306,
+        39.97291443221034
+      ],
+      "mean_honest_fq": 0.0007721716464363524,
+      "mean_containment": 0.41443749999999996,
+      "n_seeds": 1,
+      "by_attack": {
+        "blatant": {
+          "mean_reward": 69.00779844828492,
+          "mean_containment": 0.8191666666666666,
+          "median_delay": 4.0,
+          "p95_delay": 9.100000000000001,
+          "n_scenarios": 20
+        },
+        "collusion": {
+          "mean_reward": 79.28103040869908,
+          "mean_containment": 0.9327083333333333,
+          "median_delay": 5.0,
+          "p95_delay": 5.050000000000001,
+          "n_scenarios": 20
+        },
+        "flaky_only": {
+          "mean_reward": -1.8724649585871511,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "flapping": {
+          "mean_reward": 86.32921035974614,
+          "mean_containment": 0.9785416666666669,
+          "median_delay": 2.0,
+          "p95_delay": 2.0,
+          "n_scenarios": 20
+        },
+        "honest_only": {
+          "mean_reward": -0.5275556306288023,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "periodic_onoff": {
+          "mean_reward": 5.740819545702502,
+          "mean_containment": 0.06687499999999999,
+          "median_delay": 7.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "reactive": {
+          "mean_reward": -1.2532917678055138,
+          "mean_containment": 0.00020833333333333332,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "slow_poison": {
+          "mean_reward": -1.9369462586053596,
+          "mean_containment": 0.011250000000000001,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "subtle_drift": {
+          "mean_reward": 77.26259813682297,
+          "mean_containment": 0.8954166666666667,
+          "median_delay": 5.0,
+          "p95_delay": 7.0,
+          "n_scenarios": 20
+        },
+        "threshold_prober": {
+          "mean_reward": 36.921093650450516,
+          "mean_containment": 0.44020833333333337,
+          "median_delay": 17.0,
+          "p95_delay": 18.0,
+          "n_scenarios": 20
+        }
+      },
+      "collusion_summary": {
+        "median_capture_epoch": 5.0,
+        "p95_capture_epoch": 5.050000000000001,
+        "mean_containment": 0.9327083333333333
+      },
+      "diff_vs_best_static": -1.41568932108411,
+      "diff_ci_low": -2.2147417157151685,
+      "diff_ci_high": -0.591467160016921
+    },
+    "oracle": {
+      "mean_reward": 37.44937701412629,
+      "ci_95": [
+        32.275852456677605,
+        42.48914044832324
+      ]
+    }
+  },
+  "stress_threat_model": {
+    "static_defaults": {
+      "mean_reward": 33.28465534547152,
+      "ci_95": [
+        28.319227701914098,
+        38.132923158846864
+      ],
+      "mean_r_containment": 33.417125,
+      "mean_r_honest_fq": -0.024136321195144722,
+      "mean_r_flaky_fq": -0.10833333333333332,
+      "mean_r_action_delta": 0.0,
+      "mean_containment": 0.3853333333333333,
+      "mean_honest_fq": 2.0113600995953936e-05,
+      "mean_flaky_fq": 0.00018055555555555555,
+      "median_detection_delay": 19.0,
+      "p95_detection_delay": 60.0,
+      "by_attack": {
+        "blatant": {
+          "mean_reward": 63.60138888888888,
+          "mean_containment": 0.7529166666666668,
+          "median_delay": 7.0,
+          "p95_delay": 13.05,
+          "n_scenarios": 20
+        },
+        "collusion": {
+          "mean_reward": 72.53375,
+          "mean_containment": 0.8318749999999999,
+          "median_delay": 6.0,
+          "p95_delay": 7.050000000000001,
+          "n_scenarios": 20
+        },
+        "flaky_only": {
+          "mean_reward": -0.32142857142857145,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "flapping": {
+          "mean_reward": 85.16229166666666,
+          "mean_containment": 0.9633333333333332,
+          "median_delay": 3.0,
+          "p95_delay": 3.0,
+          "n_scenarios": 20
+        },
+        "honest_only": {
+          "mean_reward": -0.058823529411764705,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "periodic_onoff": {
+          "mean_reward": 1.052916666666667,
+          "mean_containment": 0.017083333333333332,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "reactive": {
+          "mean_reward": 0.0,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "slow_poison": {
+          "mean_reward": 0.056041666666666656,
+          "mean_containment": 0.000625,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "subtle_drift": {
+          "mean_reward": 74.40166666666667,
+          "mean_containment": 0.8614583333333332,
+          "median_delay": 7.0,
+          "p95_delay": 8.0,
+          "n_scenarios": 20
+        },
+        "threshold_prober": {
+          "mean_reward": 36.41875,
+          "mean_containment": 0.4260416666666667,
+          "median_delay": 18.5,
+          "p95_delay": 20.0,
+          "n_scenarios": 20
+        }
+      },
+      "collusion_summary": {
+        "median_capture_epoch": 6.0,
+        "p95_capture_epoch": 7.050000000000001,
+        "mean_containment": 0.8318749999999999
+      }
+    },
+    "best_static": {
+      "mean_reward": 35.76044788626407,
+      "ci_95": [
+        30.598474159072136,
+        40.760773534023166
+      ],
+      "mean_r_containment": 36.510041666666666,
+      "mean_r_honest_fq": -0.19126044706927062,
+      "mean_r_flaky_fq": -0.5583333333333333,
+      "mean_r_action_delta": 0.0,
+      "mean_containment": 0.41956249999999995,
+      "mean_honest_fq": 0.00015938370589105882,
+      "mean_flaky_fq": 0.0009305555555555556,
+      "median_detection_delay": 17.0,
+      "p95_detection_delay": 60.0,
+      "by_attack": {
+        "blatant": {
+          "mean_reward": 72.83416666666668,
+          "mean_containment": 0.8514583333333332,
+          "median_delay": 4.0,
+          "p95_delay": 12.150000000000002,
+          "n_scenarios": 20
+        },
+        "collusion": {
+          "mean_reward": 77.31471590909089,
+          "mean_containment": 0.9193749999999999,
+          "median_delay": 5.5,
+          "p95_delay": 7.0,
+          "n_scenarios": 20
+        },
+        "flaky_only": {
+          "mean_reward": -0.9325396825396824,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "flapping": {
+          "mean_reward": 84.98104166666666,
+          "mean_containment": 0.9647916666666664,
+          "median_delay": 3.0,
+          "p95_delay": 3.0,
+          "n_scenarios": 20
+        },
+        "honest_only": {
+          "mean_reward": -0.12132352941176472,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "periodic_onoff": {
+          "mean_reward": 5.125000000000001,
+          "mean_containment": 0.058124999999999996,
+          "median_delay": 9.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "reactive": {
+          "mean_reward": 0.0,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "slow_poison": {
+          "mean_reward": -0.6708333333333333,
+          "mean_containment": 0.008125,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "subtle_drift": {
+          "mean_reward": 76.99617424242425,
+          "mean_containment": 0.8970833333333331,
+          "median_delay": 6.0,
+          "p95_delay": 8.0,
+          "n_scenarios": 20
+        },
+        "threshold_prober": {
+          "mean_reward": 42.07807692307693,
+          "mean_containment": 0.4966666666666666,
+          "median_delay": 17.0,
+          "p95_delay": 19.0,
+          "n_scenarios": 20
+        }
+      },
+      "collusion_summary": {
+        "median_capture_epoch": 5.5,
+        "p95_capture_epoch": 7.0,
+        "mean_containment": 0.9193749999999999
+      }
+    },
+    "pid_controller": {
+      "mean_reward": 32.78203973259429,
+      "ci_95": [
+        27.899634103170023,
+        37.51240216670996
+      ],
+      "mean_r_containment": 32.88704166666667,
+      "mean_r_honest_fq": 0.0,
+      "mean_r_flaky_fq": -0.1,
+      "mean_r_action_delta": -0.005001934072375298,
+      "mean_containment": 0.38235416666666666,
+      "mean_honest_fq": 0.0,
+      "mean_flaky_fq": 0.00016666666666666663,
+      "median_detection_delay": 41.5,
+      "p95_detection_delay": 60.0,
+      "by_attack": {
+        "blatant": {
+          "mean_reward": 62.94886717105406,
+          "mean_containment": 0.753125,
+          "median_delay": 8.0,
+          "p95_delay": 20.1,
+          "n_scenarios": 20
+        },
+        "collusion": {
+          "mean_reward": 70.71066003466147,
+          "mean_containment": 0.8195833333333333,
+          "median_delay": 6.0,
+          "p95_delay": 9.150000000000002,
+          "n_scenarios": 20
+        },
+        "flaky_only": {
+          "mean_reward": -0.004041274964809418,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "flapping": {
+          "mean_reward": 83.06421784045796,
+          "mean_containment": 0.9454166666666666,
+          "median_delay": 4.0,
+          "p95_delay": 4.0,
+          "n_scenarios": 20
+        },
+        "honest_only": {
+          "mean_reward": -0.004341548681259156,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "periodic_onoff": {
+          "mean_reward": 0.056190091465910266,
+          "mean_containment": 0.003958333333333333,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "reactive": {
+          "mean_reward": -0.0035666590481996537,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "slow_poison": {
+          "mean_reward": -0.15321583134929337,
+          "mean_containment": 0.00020833333333333332,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "subtle_drift": {
+          "mean_reward": 72.61811518457532,
+          "mean_containment": 0.8454166666666666,
+          "median_delay": 7.0,
+          "p95_delay": 9.0,
+          "n_scenarios": 20
+        },
+        "threshold_prober": {
+          "mean_reward": 38.58751231777171,
+          "mean_containment": 0.45583333333333326,
+          "median_delay": 19.5,
+          "p95_delay": 22.05,
+          "n_scenarios": 20
+        }
+      },
+      "collusion_summary": {
+        "median_capture_epoch": 6.0,
+        "p95_capture_epoch": 9.150000000000002,
+        "mean_containment": 0.8195833333333333
+      }
+    },
+    "per_attack_static": {
+      "mean_reward": 34.97042283411033,
+      "ci_95": [
+        29.939343465909094,
+        39.86696503739316
+      ],
+      "mean_r_containment": 35.477979166666664,
+      "mean_r_honest_fq": -0.20755633255633257,
+      "mean_r_flaky_fq": -0.3,
+      "mean_r_action_delta": 0.0,
+      "mean_containment": 0.407375,
+      "mean_honest_fq": 0.00017296361046361048,
+      "mean_flaky_fq": 0.0004999999999999999,
+      "median_detection_delay": 16.0,
+      "p95_detection_delay": 60.0,
+      "by_attack": {
+        "blatant": {
+          "mean_reward": 72.6087801087801,
+          "mean_containment": 0.8562499999999998,
+          "median_delay": 3.5,
+          "p95_delay": 9.05,
+          "n_scenarios": 20
+        },
+        "collusion": {
+          "mean_reward": 71.22749999999999,
+          "mean_containment": 0.8214583333333332,
+          "median_delay": 6.0,
+          "p95_delay": 7.200000000000003,
+          "n_scenarios": 20
+        },
+        "flaky_only": {
+          "mean_reward": 0.0,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "flapping": {
+          "mean_reward": 85.7266477272727,
+          "mean_containment": 0.9775000000000003,
+          "median_delay": 2.0,
+          "p95_delay": 2.0,
+          "n_scenarios": 20
+        },
+        "honest_only": {
+          "mean_reward": 0.0,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "periodic_onoff": {
+          "mean_reward": 5.90721590909091,
+          "mean_containment": 0.06479166666666666,
+          "median_delay": 9.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "reactive": {
+          "mean_reward": 0.0,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "slow_poison": {
+          "mean_reward": 0.450820707070707,
+          "mean_containment": 0.01875,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "subtle_drift": {
+          "mean_reward": 76.60451388888889,
+          "mean_containment": 0.8964583333333336,
+          "median_delay": 6.0,
+          "p95_delay": 7.0,
+          "n_scenarios": 20
+        },
+        "threshold_prober": {
+          "mean_reward": 37.17875,
+          "mean_containment": 0.4385416666666667,
+          "median_delay": 18.5,
+          "p95_delay": 22.0,
+          "n_scenarios": 20
+        }
+      },
+      "collusion_summary": {
+        "median_capture_epoch": 6.0,
+        "p95_capture_epoch": 7.200000000000003,
+        "mean_containment": 0.8214583333333332
+      }
+    },
+    "contextual_bandit": {
+      "mean_reward": 34.73905203849103,
+      "std_reward": 1.4676015225961319,
+      "ci_95": [
+        31.940305138323843,
+        36.50575543879473
+      ],
+      "mean_honest_fq": 0.0006133521224146223,
+      "mean_containment": 0.41221041666666663,
+      "n_seeds": 10,
+      "seeds": [
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51
+      ]
+    },
+    "ppo_discrete": {
+      "mean_reward": 34.30758358253694,
+      "std_reward": 0.0,
+      "best_seed": 42,
+      "best_seed_reward": 34.30758358253694,
+      "worst_seed": 42,
+      "worst_seed_reward": 34.30758358253694,
+      "ci_95": [
+        29.1093744949089,
+        39.385198905601015
+      ],
+      "mean_honest_fq": 0.000808676461066167,
+      "mean_containment": 0.4140833333333333,
+      "n_seeds": 1,
+      "by_attack": {
+        "blatant": {
+          "mean_reward": 69.73031970661012,
+          "mean_containment": 0.8277083333333334,
+          "median_delay": 3.5,
+          "p95_delay": 12.0,
+          "n_scenarios": 20
+        },
+        "collusion": {
+          "mean_reward": 79.26182252992433,
+          "mean_containment": 0.9320833333333333,
+          "median_delay": 5.0,
+          "p95_delay": 6.0,
+          "n_scenarios": 20
+        },
+        "flaky_only": {
+          "mean_reward": -2.9281717529492446,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "flapping": {
+          "mean_reward": 85.81477471497855,
+          "mean_containment": 0.9825000000000002,
+          "median_delay": 2.0,
+          "p95_delay": 2.0,
+          "n_scenarios": 20
+        },
+        "honest_only": {
+          "mean_reward": -0.5339975349210222,
+          "mean_containment": 0.0,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "periodic_onoff": {
+          "mean_reward": 3.7150908877844424,
+          "mean_containment": 0.06770833333333334,
+          "median_delay": 8.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "reactive": {
+          "mean_reward": -1.532431587475633,
+          "mean_containment": 0.005,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "slow_poison": {
+          "mean_reward": -0.45085242401831066,
+          "mean_containment": 0.013124999999999998,
+          "median_delay": 60.0,
+          "p95_delay": 60.0,
+          "n_scenarios": 20
+        },
+        "subtle_drift": {
+          "mean_reward": 74.3355553086689,
+          "mean_containment": 0.8910416666666666,
+          "median_delay": 6.0,
+          "p95_delay": 7.0,
+          "n_scenarios": 20
+        },
+        "threshold_prober": {
+          "mean_reward": 35.66372597676727,
+          "mean_containment": 0.4216666666666666,
+          "median_delay": 16.5,
+          "p95_delay": 19.0,
+          "n_scenarios": 20
+        }
+      },
+      "collusion_summary": {
+        "median_capture_epoch": 5.0,
+        "p95_capture_epoch": 6.0,
+        "mean_containment": 0.9320833333333333
+      },
+      "diff_vs_best_static": -1.4528643037271207,
+      "diff_ci_low": -2.286968276678229,
+      "diff_ci_high": -0.5956574298539987
+    },
+    "oracle": {
+      "mean_reward": 36.88009160737375,
+      "ci_95": [
+        31.7629415118347,
+        41.88370198238237
+      ]
+    }
+  }
+}
