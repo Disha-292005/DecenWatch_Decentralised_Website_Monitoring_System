@@ -1,0 +1,47 @@
+{
+  "status": "PASS",
+  "cluster_runs": {
+    "seed_301": {
+      "seed": 301,
+      "roles_file": "roles_seed301.json",
+      "malicious_nodes_caught": "4/4",
+      "mean_catch_epoch": 5.25,
+      "honest_false_positive_epochs": 0,
+      "tier_distribution": {
+        "0": 969,
+        "1": 8,
+        "2": 6,
+        "3": 217
+      },
+      "pass": true
+    },
+    "seed_302": {
+      "seed": 302,
+      "roles_file": "roles_seed302.json",
+      "malicious_nodes_caught": "4/4",
+      "mean_catch_epoch": 5.75,
+      "honest_false_positive_epochs": 0,
+      "tier_distribution": {
+        "0": 974,
+        "1": 5,
+        "2": 8,
+        "3": 213
+      },
+      "pass": true
+    },
+    "seed_303": {
+      "seed": 303,
+      "roles_file": "roles_seed303.json",
+      "malicious_nodes_caught": "4/4",
+      "mean_catch_epoch": 7.0,
+      "honest_false_positive_epochs": 0,
+      "tier_distribution": {
+        "0": 974,
+        "1": 40,
+        "2": 35,
+        "3": 151
+      },
+      "pass": true
+    }
+  }
+}

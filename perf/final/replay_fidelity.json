@@ -1,0 +1,47 @@
+{
+  "status": "PASS",
+  "tolerance": 1e-09,
+  "max_overall_ewma_diff": 0.0,
+  "scenarios": [
+    {
+      "scenario": "blatant",
+      "seed": 101,
+      "max_ewma_diff": 0.0,
+      "tier_accuracy": 1.0,
+      "total_checks": 600,
+      "pass": true
+    },
+    {
+      "scenario": "flaky_only",
+      "seed": 102,
+      "max_ewma_diff": 0.0,
+      "tier_accuracy": 1.0,
+      "total_checks": 600,
+      "pass": true
+    },
+    {
+      "scenario": "subtle_drift",
+      "seed": 103,
+      "max_ewma_diff": 0.0,
+      "tier_accuracy": 1.0,
+      "total_checks": 600,
+      "pass": true
+    },
+    {
+      "scenario": "periodic_onoff",
+      "seed": 104,
+      "max_ewma_diff": 0.0,
+      "tier_accuracy": 1.0,
+      "total_checks": 600,
+      "pass": true
+    },
+    {
+      "scenario": "reactive",
+      "seed": 105,
+      "max_ewma_diff": 0.0,
+      "tier_accuracy": 1.0,
+      "total_checks": 600,
+      "pass": true
+    }
+  ]
+}

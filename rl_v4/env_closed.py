@@ -896,6 +896,7 @@ class DecenWatchEnvV4:
             "T_H": self.curr_T_H,
             "T_S": self.curr_T_S,
             "T_F": self.curr_T_F,
+            "raw_scores": {nid: float(p_honest_map.get(nid, 1.0)) for nid in node_ids},
         }
 
         return obs, step_reward, terminated, truncated, info
