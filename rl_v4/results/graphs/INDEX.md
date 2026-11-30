@@ -2,14 +2,15 @@
 
 - Target Directory: `rl_v4/results/graphs/`
 - Resolution: 200 DPI
-- Generated: 8 figures
-- Skipped: 4 figures
+- Generated: 9 figures
+- Skipped: 3 figures
 
 ## 1. Generated Figures
 
 | Figure | Filename | Primary Data Source | Category | One-Line Takeaway |
 | :---: | :--- | :--- | :---: | :--- |
-| **Fig 1** | `fig01_rl_controller_vs_static_baselines_heldout.png` | `rl_v4/artifacts/evaluation_results.json` | Simulation results | **RL controller vs static baselines (HELDOUT): PPO achieves 34.90 vs Best Static 36.31 (difference -1.42, 95% CI strictly below zero), confirming no advantage over static.** |
+| **Fig 1** | `fig01_rl_controller_vs_static_baselines_heldout.png` | `rl_v4/artifacts/evaluation_results.json` | Simulation results | **RL controller vs static baselines (HELDOUT): 10-seed distributions for Discrete and Continuous PPO with 95% bootstrap CIs confirm no advantage over static.** |
+| **Fig 2** | `fig02_gap_closure_across_seeds.png` | `rl_v4/artifacts/evaluation_results.json` | Simulation results | **Normalized headroom gap closure distributions across 10 seeds: Discrete PPO and Continuous PPO both fail to close the headroom gap (mean closure < 0%), confirming performance deficit.** |
 | **Fig 3** | `fig03_detector_comparison_auc.png` | `models/candidate_v2/heldout_eval.json`<br/>`perf/results/candidate_v3_eval_results.json` | Simulation results | **Candidate v3 achieves $\ge 0.95$ ROC-AUC across all Byzantine attacks (0.950 subtle drift, 0.995 collusion, 1.000 flapping/adaptive), reversing the 0.50 AUC collapse of shipped baseline.** |
 | **Fig 5** | `fig05_containment_and_false_quarantine.png` | `perf/results/candidate_v3_eval_results.json` | Simulation results | **Candidate v3 alone achieves 90–98% containment on evasive attackers while maintaining 0.00% honest false quarantine at operating point ($\alpha=0.30, T_S=0.60$).** |
 | **Fig 6** | `fig06_ewma_replay_grid_heatmap.png` | `perf/cluster_v2_results.json` (`val_results.grid_search`) | Simulation results | **Operating point $(\alpha=0.30, T_S=0.60)$ was chosen specifically to guarantee zero honest/flaky false quarantine ($0.00\%$), not simply to maximize containment.** |
@@ -20,7 +21,6 @@
 
 ## 2. Skipped Figures Audit
 
-- **Figure 2**: Skipped because Normalized held-out gap closure denominators across both V2 and V3 not in a pre-existing result file.
 - **Figure 4**: Skipped because Raw per-role telemetry and score distributions from live shadow cluster logs are not serialized into an offline benchmark result file.
 - **Figure 9**: Skipped because Network delivery success under packet loss curves not in a serialized result file.
 - **Figure 11**: Skipped because Commit timing gas cost vs deferred quarantine penalty numerical matrix not serialized in a result file.

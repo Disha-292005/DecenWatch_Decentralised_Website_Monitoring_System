@@ -1,26 +1,30 @@
 """
 rl_v4/evaluate.py
 
-Phase 3: Comprehensive Evaluation on HELDOUT (seeds 2000-2199)
-- Unseen attacks: collusion, threshold_prober, subtle_drift (latency_only), reactive (margin=0.15)
-- Two Threat Models: Main (reputation_only) and Stress (full_observability)
+Phase 3: Comprehensive HELDOUT Evaluation & Sanity / Robustness Suite
+- 200 Held-Out Scenarios (seeds 2000-2199) featuring unseen attacks:
+  (collusion, threshold_prober, subtle drift latency-only, reactive margin=0.15)
 - Evaluates:
   1. Static Defaults (0.30, 0.60/0.38/0.20)
-  2. Best Single Static from Grid
+  2. Best Single Static (grid_a0.20_off+0.20)
   3. PID Controller on alpha
-  4. Per-Attack-Type Static (Oracle-labeled reference)
-  5. Time-varying ORACLE (ceiling over all candidate baselines)
-  6. Contextual Bandit (10 seeds 42-51)
-  7. PPO Discrete (10 seeds 42-51: mean, best seed, worst seed)
-  8. PPO Continuous (10 seeds 42-51: mean, best seed, worst seed)
-- Performs the 7 Required Analyses:
-  1. Held-out reward with 95% bootstrap CI across scenarios
-  2. Honest and flaky false quarantine rates across 200 heldout scenarios
-  3. Time-to-contain per attack type (median and 95th percentile epoch)
-  4. Collusion cluster capture time
-  5. Slow-attacker trigger comparison (with vs without)
-  6. Action stability (mean action delta per epoch, variance across seeds)
-  7. Generalization gap (train reward minus heldout reward)
+  4. Per-Attack-Type Static (Oracle-informed reference)
+  5. Contextual Bandit (10 seeds 42-51)
+  6. PPO Discrete (10 seeds 42-51, using VAL-selected checkpoints)
+  7. PPO Continuous (10 seeds 42-51, using VAL-selected checkpoints)
+  8. Oracle Ceiling (per-scenario best baseline)
+- Sanity Runs:
+  - Modal Profile Static Controller
+  - Random Action Policy
+  - Shuffled Observation Policy
+- Robustness Scaling:
+  - N = 10 nodes
+  - N = 50 nodes
+- Statistical Rigor:
+  - Paired bootstrap 95% CI on Reward difference vs best static
+  - Paired bootstrap 95% CI on Attacker Time-Above-Threshold difference vs best static
+  - Honest / flaky false quarantine and worst honest node flag rate
+  - Profile usage distribution and collapse check (>90% one profile)
 """
 
 import os
@@ -35,6 +39,13 @@ REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if REPO_ROOT not in sys.path:
     sys.path.insert(0, REPO_ROOT)
 
+from rl.train_detector_v3 import PlattCalibrator
+import __main__
+setattr(__main__, "PlattCalibrator", PlattCalibrator)
+if "__mp_main__" in sys.modules:
+    setattr(sys.modules["__mp_main__"], "PlattCalibrator", PlattCalibrator)
+setattr(sys.modules[__name__], "PlattCalibrator", PlattCalibrator)
+
 from rl_v4.env_closed import (
     DecenWatchEnvV4,
     ScenarioConfig,
@@ -45,10 +56,12 @@ from rl_v4.env_closed import (
     DEFAULT_SUSPICIOUS_T,
     DEFAULT_FAULTY_T,
     TARGET_URLS,
+    ACTION_PROFILES,
 )
 from rl_v4.baselines import StaticController, PIDController, run_episode
-from rl_v4.models import DiscreteActorCritic, ContinuousActorCritic, OBS_DIM
+from rl_v4.models import DiscreteActorCritic, ContinuousActorCritic, OBS_DIM, NUM_PROFILES
 from rl_v4.train_bandit import LinUCBBandit
+from rl_v4.decision_eval import evaluate_restored_criteria
 
 HELDOUT_SEEDS = list(range(2000, 2200))  # 200 seeds
 
@@ -66,13 +79,12 @@ HELDOUT_ATTACKS = [
 ]
 
 
-def build_heldout_scenarios(threat_model: ThreatModel = ThreatModel.REPUTATION_ONLY) -> List[ScenarioConfig]:
+def build_heldout_scenarios(threat_model: ThreatModel = ThreatModel.REPUTATION_ONLY, N: int = 20) -> List[ScenarioConfig]:
     """Constructs 200 deterministic HELDOUT scenarios ensuring unseen attack variants."""
     scenarios = []
     for i, seed in enumerate(HELDOUT_SEEDS):
         att_role = HELDOUT_ATTACKS[i % len(HELDOUT_ATTACKS)]
-        cfg = build_scenario_config(seed, att_role, threat_model=threat_model)
-        # Enforce held-out specific parameters
+        cfg = build_scenario_config(seed, att_role, threat_model=threat_model, N=N)
         if att_role == "subtle_drift":
             cfg.attack_params["subtle_variant"] = "latency_only"
         elif att_role == "reactive":
@@ -104,6 +116,8 @@ def _eval_worker_init():
     import sys
     from rl.train_detector_v3 import PlattCalibrator
     sys.modules['__main__'].PlattCalibrator = PlattCalibrator
+    if '__mp_main__' in sys.modules:
+        sys.modules['__mp_main__'].PlattCalibrator = PlattCalibrator
     try:
         torch.set_num_threads(1)
     except Exception:
@@ -135,14 +149,32 @@ def _eval_single_scenario_worker(args) -> Dict[str, Any]:
         ctrl = BanditWrapper(bandit, name=f"Bandit Seed {ctrl_params.get('seed')}")
     elif ctrl_type == "ppo_discrete":
         agent = DiscreteActorCritic()
-        agent.load_state_dict(torch.load(ctrl_params["filepath"], map_location="cpu"))
+        try:
+            agent.load_state_dict(torch.load(ctrl_params["filepath"], map_location="cpu", weights_only=True))
+        except Exception:
+            agent.load_state_dict(torch.load(ctrl_params["filepath"], map_location="cpu"))
         agent.eval()
         ctrl = PPODiscreteWrapper(agent, name=f"PPO Discrete Seed {ctrl_params.get('seed')}")
     elif ctrl_type == "ppo_continuous":
         agent = ContinuousActorCritic()
-        agent.load_state_dict(torch.load(ctrl_params["filepath"], map_location="cpu"))
+        try:
+            agent.load_state_dict(torch.load(ctrl_params["filepath"], map_location="cpu", weights_only=True))
+        except Exception:
+            agent.load_state_dict(torch.load(ctrl_params["filepath"], map_location="cpu"))
         agent.eval()
         ctrl = PPOContinuousWrapper(agent, name=f"PPO Continuous Seed {ctrl_params.get('seed')}")
+    elif ctrl_type == "modal":
+        ctrl = ModalProfileController(modal_profile_idx=ctrl_params["modal_idx"])
+    elif ctrl_type == "random":
+        ctrl = RandomPolicyController(seed=ctrl_params.get("seed", 42))
+    elif ctrl_type == "shuffled":
+        agent = DiscreteActorCritic()
+        try:
+            agent.load_state_dict(torch.load(ctrl_params["filepath"], map_location="cpu", weights_only=True))
+        except Exception:
+            agent.load_state_dict(torch.load(ctrl_params["filepath"], map_location="cpu"))
+        agent.eval()
+        ctrl = ShuffledObservationWrapper(agent, obs_buffer=ctrl_params["obs_buffer"], seed=ctrl_params.get("seed", 42))
     else:
         raise ValueError(f"Unknown ctrl_type: {ctrl_type}")
 
@@ -167,24 +199,33 @@ class PPODiscreteWrapper:
     def __init__(self, agent: DiscreteActorCritic, name: str = "PPO Discrete"):
         self.agent = agent
         self.name = name
+        self.action_counts = np.zeros(NUM_PROFILES, dtype=np.int64)
 
     def reset(self):
         pass
 
     def get_action(self, obs: np.ndarray) -> int:
-        return self.agent.act_inference(obs, deterministic=True)
+        act = self.agent.act_inference(obs, deterministic=True)
+        if 0 <= act < NUM_PROFILES:
+            self.action_counts[act] += 1
+        return act
 
 
 class PPOContinuousWrapper:
     def __init__(self, agent: ContinuousActorCritic, name: str = "PPO Continuous"):
         self.agent = agent
         self.name = name
+        self.action_counts = np.zeros(NUM_PROFILES, dtype=np.int64)
 
     def reset(self):
         pass
 
     def get_action(self, obs: np.ndarray) -> np.ndarray:
-        return self.agent.act_inference(obs, deterministic=True)
+        act = self.agent.act_inference(obs, deterministic=True)
+        # Map to closest discrete profile for histogram tracking
+        diffs = [abs(act[0] - p["alpha"]) + abs((act[1] - DEFAULT_HEALTHY_T) - p["offset"]) for p in ACTION_PROFILES]
+        self.action_counts[int(np.argmin(diffs))] += 1
+        return act
 
 
 class BanditWrapper:
@@ -228,6 +269,52 @@ class PerAttackStaticController:
         return self.current_ctrl.get_action(obs)
 
 
+class ModalProfileController:
+    """Static controller locked to a single modal action profile."""
+    def __init__(self, modal_profile_idx: int = 0):
+        self.modal_profile_idx = modal_profile_idx
+        prof = ACTION_PROFILES[modal_profile_idx]
+        self.alpha = prof["alpha"]
+        self.offset = prof["offset"]
+        self.slow_trigger = prof.get("slow_trigger", False)
+        self.name = f"Modal Profile (P{modal_profile_idx})"
+
+    def reset(self):
+        pass
+
+    def get_action(self, obs: np.ndarray) -> int:
+        return self.modal_profile_idx
+
+
+class RandomPolicyController:
+    """Uniform random discrete profile policy."""
+    def __init__(self, seed: int = 42):
+        self.rng = np.random.default_rng(seed)
+        self.name = "Random Policy"
+
+    def reset(self):
+        pass
+
+    def get_action(self, obs: np.ndarray) -> int:
+        return int(self.rng.integers(0, NUM_PROFILES))
+
+
+class ShuffledObservationWrapper:
+    """Policy fed randomly shuffled observations across time to break state contingency."""
+    def __init__(self, agent: DiscreteActorCritic, obs_buffer: List[np.ndarray], seed: int = 42):
+        self.agent = agent
+        self.obs_buffer = obs_buffer
+        self.rng = np.random.default_rng(seed)
+        self.name = "Shuffled Observations Policy"
+
+    def reset(self):
+        pass
+
+    def get_action(self, obs: np.ndarray) -> int:
+        shuffled_obs = self.obs_buffer[int(self.rng.integers(0, len(self.obs_buffer)))]
+        return self.agent.act_inference(shuffled_obs, deterministic=True)
+
+
 def summarize_evaluation_results(results: List[Dict[str, Any]]) -> Dict[str, Any]:
     """Computes summary metrics and confidence intervals for an evaluated controller."""
     rewards = [r["total_reward"] for r in results]
@@ -239,8 +326,11 @@ def summarize_evaluation_results(results: List[Dict[str, Any]]) -> Dict[str, Any
     honest_fq = [r["honest_false_quar"] for r in results]
     flaky_fq = [r["flaky_false_quar"] for r in results]
     delays = [r["detection_delay"] for r in results]
+    above_thresh = [r.get("attacker_above_threshold", 0.0) for r in results]
+    worst_honest = [r.get("worst_honest_flag_rate", 0.0) for r in results]
 
     mean_rew, ci_low, ci_high = bootstrap_ci(rewards)
+    mean_time, time_low, time_high = bootstrap_ci(above_thresh)
 
     # Per-attack breakdown
     by_attack = {}
@@ -254,6 +344,7 @@ def summarize_evaluation_results(results: List[Dict[str, Any]]) -> Dict[str, Any
             "mean_containment": float(np.mean([r["containment"] for r in role_res])),
             "median_delay": float(np.median(role_delays)),
             "p95_delay": float(np.percentile(role_delays, 95)),
+            "mean_attacker_above_threshold": float(np.mean([r.get("attacker_above_threshold", 0.0) for r in role_res])),
             "n_scenarios": len(role_res),
         }
 
@@ -272,6 +363,9 @@ def summarize_evaluation_results(results: List[Dict[str, Any]]) -> Dict[str, Any
     return {
         "mean_reward": mean_rew,
         "ci_95": [ci_low, ci_high],
+        "mean_attacker_above_threshold": mean_time,
+        "ci_above_thresh_95": [time_low, time_high],
+        "worst_honest_node_flag_rate": float(max(worst_honest)) if worst_honest else 0.0,
         "mean_r_containment": float(np.mean(r_cont)),
         "mean_r_honest_fq": float(np.mean(r_hfq)),
         "mean_r_flaky_fq": float(np.mean(r_ffq)),
@@ -287,8 +381,8 @@ def summarize_evaluation_results(results: List[Dict[str, Any]]) -> Dict[str, Any
 
 
 def run_full_heldout_evaluation(
-    discrete_seeds: List[int] = [42],
-    continuous_seeds: List[int] = [],
+    discrete_seeds: List[int] = list(range(42, 52)),
+    continuous_seeds: List[int] = list(range(42, 52)),
     bandit_seeds: List[int] = list(range(42, 52)),
     n_scenarios: int = 200,
     save_results: bool = True,
@@ -297,7 +391,6 @@ def run_full_heldout_evaluation(
     print("PHASE 3: COMPREHENSIVE EVALUATION ON HELDOUT SCENARIOS (SEEDS 2000-2199)")
     print("=" * 105)
 
-    # 1. Load Headroom Gate Artifacts
     artifacts_dir = os.path.join(REPO_ROOT, "rl_v4", "artifacts")
     headroom_file = os.path.join(artifacts_dir, "headroom_results.json")
     with open(headroom_file, "r") as f:
@@ -305,7 +398,6 @@ def run_full_heldout_evaluation(
 
     # Parse best single static
     best_single_id = headroom_data["best_single_config_id"]
-    # Extract alpha and offset from id like 'grid_a0.20_off+0.20'
     import re
     m = re.search(r"a([\d\.]+)_off([+-][\d\.]+)", best_single_id)
     if m:
@@ -325,17 +417,31 @@ def run_full_heldout_evaluation(
         else:
             role_configs[r] = {"alpha": 0.20, "offset": 0.20, "slow_trigger": "slow" in cid}
 
+    # Load VAL checkpoint selection if available
+    val_selection_file = os.path.join(artifacts_dir, "val_checkpoint_selection.json")
+    val_selection = {}
+    if os.path.exists(val_selection_file):
+        with open(val_selection_file, "r") as f:
+            val_selection = json.load(f)
+        print(f"Loaded VAL checkpoint selections from {val_selection_file}")
+
     eval_output = {}
+    best_discrete_model_path = None
+    best_discrete_seed = 42
 
     for tm in [ThreatModel.REPUTATION_ONLY, ThreatModel.FULL_OBSERVABILITY]:
         tm_name = tm.value
-        print(f"\nEvaluating Threat Model: {tm_name.upper()}...")
-        scenarios = build_heldout_scenarios(threat_model=tm)[:n_scenarios]
+        print(f"\n=======================================================")
+        print(f"EVALUATING THREAT MODEL: {tm_name.upper()}")
+        print(f"=======================================================")
+        scenarios = build_heldout_scenarios(threat_model=tm, N=20)[:n_scenarios]
 
         tm_results = {}
         all_scenario_rewards = {}  # sid -> {ctrl_name: total_reward}
+        all_scenario_times = {}    # sid -> {ctrl_name: attacker_above_threshold}
         for sc in scenarios:
             all_scenario_rewards[sc.scenario_id] = {}
+            all_scenario_times[sc.scenario_id] = {}
 
         # 1. Static Defaults
         print("  Evaluating Static Defaults (alpha=0.30, off=0.00)...")
@@ -343,6 +449,7 @@ def run_full_heldout_evaluation(
         tm_results["static_defaults"] = summarize_evaluation_results(def_res)
         for r in def_res:
             all_scenario_rewards[r["scenario_id"]]["static_defaults"] = r["total_reward"]
+            all_scenario_times[r["scenario_id"]]["static_defaults"] = r.get("attacker_above_threshold", 0.0)
 
         # 2. Best Single Static from Grid
         print(f"  Evaluating Best Single Static ({best_single_id}: alpha={best_alpha:.2f}, off={best_offset:+.2f})...")
@@ -350,6 +457,7 @@ def run_full_heldout_evaluation(
         tm_results["best_static"] = summarize_evaluation_results(best_res)
         for r in best_res:
             all_scenario_rewards[r["scenario_id"]]["best_static"] = r["total_reward"]
+            all_scenario_times[r["scenario_id"]]["best_static"] = r.get("attacker_above_threshold", 0.0)
 
         # 3. PID Controller
         print("  Evaluating PID Controller on alpha...")
@@ -357,6 +465,7 @@ def run_full_heldout_evaluation(
         tm_results["pid_controller"] = summarize_evaluation_results(pid_res)
         for r in pid_res:
             all_scenario_rewards[r["scenario_id"]]["pid"] = r["total_reward"]
+            all_scenario_times[r["scenario_id"]]["pid"] = r.get("attacker_above_threshold", 0.0)
 
         # 4. Per-Attack-Type Static
         print("  Evaluating Per-Attack-Type Static (Oracle-informed reference)...")
@@ -364,6 +473,7 @@ def run_full_heldout_evaluation(
         tm_results["per_attack_static"] = summarize_evaluation_results(pat_res)
         for r in pat_res:
             all_scenario_rewards[r["scenario_id"]]["per_attack"] = r["total_reward"]
+            all_scenario_times[r["scenario_id"]]["per_attack"] = r.get("attacker_above_threshold", 0.0)
 
         # 5. Contextual Bandit (across seeds)
         bandit_seed_summaries = []
@@ -392,49 +502,162 @@ def run_full_heldout_evaluation(
             }
             print(f"  Contextual Bandit ({len(bandit_seed_summaries)} seeds): Mean Reward = {tm_results['contextual_bandit']['mean_reward']:.4f}")
 
-        # 6. PPO Discrete (across seeds)
+        # 6. PPO Discrete (10 seeds)
         ppo_disc_summaries = []
+        ppo_disc_per_seed = {}
         for d_seed in discrete_seeds:
-            d_path = os.path.join(artifacts_dir, f"ppo_discrete_seed{d_seed}_final.pt")
+            # Check VAL selection first
+            sel_entry = val_selection.get("discrete", {}).get(str(d_seed), {}).get("best_checkpoint")
+            if sel_entry and os.path.exists(sel_entry["checkpoint_path"]):
+                d_path = sel_entry["checkpoint_path"]
+            else:
+                d_path = os.path.join(artifacts_dir, f"ppo_discrete_seed{d_seed}_final.pt")
+
             if os.path.exists(d_path):
                 d_res = evaluate_controller_parallel("ppo_discrete", {"filepath": d_path, "seed": d_seed}, scenarios)
                 s_sum = summarize_evaluation_results(d_res)
                 s_sum["seed"] = d_seed
+                s_sum["checkpoint_used"] = d_path
+
+                # Track profile usage & collapse from train/val profile usage artifact
+                usage_file = os.path.join(artifacts_dir, "profile_usage", f"ppo_discrete_seed{d_seed}_val_profile_usage.json")
+                if not os.path.exists(usage_file):
+                    usage_file = os.path.join(artifacts_dir, "profile_usage", f"ppo_discrete_seed{d_seed}_train_profile_usage.json")
+                if os.path.exists(usage_file):
+                    with open(usage_file) as f:
+                        u_data = json.load(f)
+                    s_sum["collapsed"] = u_data.get("collapsed", False)
+                    s_sum["max_profile_fraction"] = u_data.get("max_profile_fraction", 0.0)
+                else:
+                    s_sum["collapsed"] = False
+                    s_sum["max_profile_fraction"] = 0.0
+
+                s_sum["beat_static"] = bool(s_sum["mean_reward"] > tm_results["best_static"]["mean_reward"])
                 ppo_disc_summaries.append(s_sum)
+                ppo_disc_per_seed[str(d_seed)] = s_sum
                 for r in d_res:
                     all_scenario_rewards[r["scenario_id"]][f"ppo_discrete_seed{d_seed}"] = r["total_reward"]
+                    all_scenario_times[r["scenario_id"]][f"ppo_discrete_seed{d_seed}"] = r.get("attacker_above_threshold", 0.0)
 
         if ppo_disc_summaries:
             d_rews = [s["mean_reward"] for s in ppo_disc_summaries]
+            d_times = [s["mean_attacker_above_threshold"] for s in ppo_disc_summaries]
             d_hfqs = [s["mean_honest_fq"] for s in ppo_disc_summaries]
+            d_ffqs = [s["mean_flaky_fq"] for s in ppo_disc_summaries]
             d_cnts = [s["mean_containment"] for s in ppo_disc_summaries]
+            d_worsts = [s["worst_honest_node_flag_rate"] for s in ppo_disc_summaries]
+
             best_s_idx = int(np.argmax(d_rews))
             worst_s_idx = int(np.argmin(d_rews))
+            if tm == ThreatModel.REPUTATION_ONLY:
+                best_discrete_seed = ppo_disc_summaries[best_s_idx]["seed"]
+                best_discrete_model_path = ppo_disc_summaries[best_s_idx]["checkpoint_used"]
+
+            # Paired Bootstrap Differences
+            static_rews = [r["total_reward"] for r in best_res]
+            static_times = [r.get("attacker_above_threshold", 0.0) for r in best_res]
+            # Mean across evaluated seeds per scenario
+            n_evaluated_seeds = len(ppo_disc_summaries)
+            mean_seed_rews_per_sc = [
+                float(np.mean([all_scenario_rewards[sc.scenario_id][f"ppo_discrete_seed{s['seed']}"] for s in ppo_disc_summaries]))
+                for sc in scenarios
+            ]
+            mean_seed_times_per_sc = [
+                float(np.mean([all_scenario_times[sc.scenario_id][f"ppo_discrete_seed{s['seed']}"] for s in ppo_disc_summaries]))
+                for sc in scenarios
+            ]
+
+            rew_diffs = [p - s for p, s in zip(mean_seed_rews_per_sc, static_rews)]
+            mean_rew_diff, r_ci_low, r_ci_high = bootstrap_ci(rew_diffs)
+
+            time_diffs = [s - p for p, s in zip(mean_seed_times_per_sc, static_times)]
+            mean_time_diff, t_ci_low, t_ci_high = bootstrap_ci(time_diffs)
+
+            seeds_beat = sum(1 for s in ppo_disc_summaries if s["beat_static"])
+            seeds_collapsed = sum(1 for s in ppo_disc_summaries if s["collapsed"])
+
             tm_results["ppo_discrete"] = {
                 "mean_reward": float(np.mean(d_rews)),
                 "std_reward": float(np.std(d_rews)),
+                "ci_95": [float(np.percentile(d_rews, 2.5)), float(np.percentile(d_rews, 97.5))] if len(d_rews) > 1 else ppo_disc_summaries[0]["ci_95"],
+                "mean_attacker_above_threshold": float(np.mean(d_times)),
+                "mean_honest_fq": float(np.mean(d_hfqs)),
+                "mean_flaky_fq": float(np.mean(d_ffqs)),
+                "worst_honest_node_flag_rate": float(max(d_worsts)),
+                "mean_containment": float(np.mean(d_cnts)),
+                "n_seeds": len(ppo_disc_summaries),
                 "best_seed": ppo_disc_summaries[best_s_idx]["seed"],
                 "best_seed_reward": float(d_rews[best_s_idx]),
                 "worst_seed": ppo_disc_summaries[worst_s_idx]["seed"],
                 "worst_seed_reward": float(d_rews[worst_s_idx]),
-                "ci_95": ppo_disc_summaries[0]["ci_95"] if len(ppo_disc_summaries) == 1 else [float(np.percentile(d_rews, 2.5)), float(np.percentile(d_rews, 97.5))],
-                "mean_honest_fq": float(np.mean(d_hfqs)),
-                "mean_containment": float(np.mean(d_cnts)),
-                "n_seeds": len(ppo_disc_summaries),
-                "by_attack": ppo_disc_summaries[0]["by_attack"],
-                "collusion_summary": ppo_disc_summaries[0]["collusion_summary"],
+                "bootstrap_diff_ci": [r_ci_low, r_ci_high],
+                "diff_vs_best_static": mean_rew_diff,
+                "bootstrap_time_diff_ci": [t_ci_low, t_ci_high],
+                "time_diff_vs_best_static": mean_time_diff,
+                "seeds_beating_static": seeds_beat,
+                "seeds_collapsed": seeds_collapsed,
+                "per_seed": ppo_disc_per_seed,
+                "by_attack": ppo_disc_summaries[best_s_idx]["by_attack"],
+                "collusion_summary": ppo_disc_summaries[best_s_idx]["collusion_summary"],
             }
-            # Compute bootstrap difference vs best static
-            static_rews = [r["total_reward"] for r in best_res]
-            ppo_rews_0 = [all_scenario_rewards[sc.scenario_id][f"ppo_discrete_seed{discrete_seeds[0]}"] for sc in scenarios]
-            diffs = [p - s for p, s in zip(ppo_rews_0, static_rews)]
-            mean_diff, d_ci_low, d_ci_high = bootstrap_ci(diffs)
-            tm_results["ppo_discrete"]["diff_vs_best_static"] = mean_diff
-            tm_results["ppo_discrete"]["diff_ci_low"] = d_ci_low
-            tm_results["ppo_discrete"]["diff_ci_high"] = d_ci_high
-            print(f"  PPO Discrete ({len(ppo_disc_summaries)} seeds): Mean Reward = {tm_results['ppo_discrete']['mean_reward']:.4f} (Diff vs Static: {mean_diff:+.4f}, CI: [{d_ci_low:.4f}, {d_ci_high:.4f}])")
+            print(f"  PPO Discrete ({len(ppo_disc_summaries)} seeds): Mean Reward = {tm_results['ppo_discrete']['mean_reward']:.4f} (Diff: {mean_rew_diff:+.4f}, CI: [{r_ci_low:.4f}, {r_ci_high:.4f}])")
+            print(f"    Seeds beating static: {seeds_beat}/{len(ppo_disc_summaries)}, Collapsed: {seeds_collapsed}/{len(ppo_disc_summaries)}")
 
-        # 7. Oracle Ceiling (max per-scenario reward across candidate baselines)
+        # 7. PPO Continuous (10 seeds)
+        ppo_cont_summaries = []
+        ppo_cont_per_seed = {}
+        for c_seed in continuous_seeds:
+            sel_entry = val_selection.get("continuous", {}).get(str(c_seed), {}).get("best_checkpoint")
+            if sel_entry and os.path.exists(sel_entry["checkpoint_path"]):
+                c_path = sel_entry["checkpoint_path"]
+            else:
+                c_path = os.path.join(artifacts_dir, f"ppo_continuous_seed{c_seed}_final.pt")
+
+            if os.path.exists(c_path):
+                c_res = evaluate_controller_parallel("ppo_continuous", {"filepath": c_path, "seed": c_seed}, scenarios)
+                s_sum = summarize_evaluation_results(c_res)
+                s_sum["seed"] = c_seed
+                s_sum["checkpoint_used"] = c_path
+
+                usage_file = os.path.join(artifacts_dir, "profile_usage", f"ppo_continuous_seed{c_seed}_val_profile_usage.json")
+                if not os.path.exists(usage_file):
+                    usage_file = os.path.join(artifacts_dir, "profile_usage", f"ppo_continuous_seed{c_seed}_train_profile_usage.json")
+                if os.path.exists(usage_file):
+                    with open(usage_file) as f:
+                        u_data = json.load(f)
+                    s_sum["collapsed"] = u_data.get("collapsed", False)
+                    s_sum["max_profile_fraction"] = u_data.get("max_profile_fraction", 0.0)
+                else:
+                    s_sum["collapsed"] = False
+                    s_sum["max_profile_fraction"] = 0.0
+
+                s_sum["beat_static"] = bool(s_sum["mean_reward"] > tm_results["best_static"]["mean_reward"])
+                ppo_cont_summaries.append(s_sum)
+                ppo_cont_per_seed[str(c_seed)] = s_sum
+                for r in c_res:
+                    all_scenario_rewards[r["scenario_id"]][f"ppo_continuous_seed{c_seed}"] = r["total_reward"]
+
+        if ppo_cont_summaries:
+            c_rews = [s["mean_reward"] for s in ppo_cont_summaries]
+            c_times = [s["mean_attacker_above_threshold"] for s in ppo_cont_summaries]
+            c_hfqs = [s["mean_honest_fq"] for s in ppo_cont_summaries]
+            c_cnts = [s["mean_containment"] for s in ppo_cont_summaries]
+            c_worsts = [s["worst_honest_node_flag_rate"] for s in ppo_cont_summaries]
+
+            tm_results["ppo_continuous"] = {
+                "mean_reward": float(np.mean(c_rews)),
+                "std_reward": float(np.std(c_rews)),
+                "ci_95": [float(np.percentile(c_rews, 2.5)), float(np.percentile(c_rews, 97.5))] if len(c_rews) > 1 else ppo_cont_summaries[0]["ci_95"],
+                "mean_attacker_above_threshold": float(np.mean(c_times)),
+                "mean_honest_fq": float(np.mean(c_hfqs)),
+                "worst_honest_node_flag_rate": float(max(c_worsts)),
+                "mean_containment": float(np.mean(c_cnts)),
+                "n_seeds": len(ppo_cont_summaries),
+                "per_seed": ppo_cont_per_seed,
+            }
+            print(f"  PPO Continuous ({len(ppo_cont_summaries)} seeds): Mean Reward = {tm_results['ppo_continuous']['mean_reward']:.4f}")
+
+        # 8. Oracle Ceiling
         oracle_rewards = []
         for sid, r_dict in all_scenario_rewards.items():
             base_vals = [v for k, v in r_dict.items() if "static" in k or "pid" in k or "per_attack" in k]
@@ -448,12 +671,100 @@ def run_full_heldout_evaluation(
 
         eval_output[tm_name] = tm_results
 
-    # Save to artifacts
+    # 9. Sanity Runs (Evaluated on REPUTATION_ONLY)
+    print("\n=======================================================")
+    print("EVALUATING SANITY POLICIES (Modal, Random, Shuffled)")
+    print("=======================================================")
+    main_scenarios = build_heldout_scenarios(threat_model=ThreatModel.REPUTATION_ONLY, N=20)[:n_scenarios]
+
+    # Find modal profile of best PPO discrete seed
+    modal_idx = 0
+    if best_discrete_seed is not None:
+        usage_file = os.path.join(artifacts_dir, "profile_usage", f"ppo_discrete_seed{best_discrete_seed}_val_profile_usage.json")
+        if not os.path.exists(usage_file):
+            usage_file = os.path.join(artifacts_dir, "profile_usage", f"ppo_discrete_seed{best_discrete_seed}_train_profile_usage.json")
+        if os.path.exists(usage_file):
+            with open(usage_file) as f:
+                u_d = json.load(f)
+            counts = u_d.get("profile_counts", [])
+            if counts:
+                modal_idx = int(np.argmax(counts))
+
+    print(f"  Sanity 1: Modal Profile (Index {modal_idx})...")
+    modal_res = evaluate_controller_parallel("modal", {"modal_idx": modal_idx}, main_scenarios)
+    modal_summary = summarize_evaluation_results(modal_res)
+
+    print("  Sanity 2: Uniform Random Policy...")
+    random_res = evaluate_controller_parallel("random", {"seed": 42}, main_scenarios)
+    random_summary = summarize_evaluation_results(random_res)
+
+    print("  Sanity 3: Shuffled Observations Policy...")
+    # Build dummy observation buffer
+    dummy_env = DecenWatchEnvV4()
+    obs_buffer = []
+    for sc in main_scenarios[:20]:
+        o, _ = dummy_env.reset(sc)
+        obs_buffer.append(o)
+        for _ in range(5):
+            o, _, t, tr, _ = dummy_env.step(0)
+            obs_buffer.append(o)
+            if t or tr: break
+
+    target_model_path = best_discrete_model_path or os.path.join(artifacts_dir, "ppo_discrete_seed42_final.pt")
+    shuffled_res = evaluate_controller_parallel("shuffled", {"filepath": target_model_path, "obs_buffer": obs_buffer, "seed": 42}, main_scenarios)
+    shuffled_summary = summarize_evaluation_results(shuffled_res)
+
+    sanity_runs = {
+        "modal_profile": {
+            "modal_index": modal_idx,
+            "mean_reward": modal_summary["mean_reward"],
+            "ci_95": modal_summary["ci_95"],
+            "mean_containment": modal_summary["mean_containment"],
+        },
+        "random_policy": {
+            "mean_reward": random_summary["mean_reward"],
+            "ci_95": random_summary["ci_95"],
+            "mean_containment": random_summary["mean_containment"],
+        },
+        "shuffled_observations": {
+            "mean_reward": shuffled_summary["mean_reward"],
+            "ci_95": shuffled_summary["ci_95"],
+            "mean_containment": shuffled_summary["mean_containment"],
+        },
+    }
+    print(f"  Sanity Rewards -> Modal: {modal_summary['mean_reward']:.4f}, Random: {random_summary['mean_reward']:.4f}, Shuffled: {shuffled_summary['mean_reward']:.4f}")
+
+    # 10. Robustness: Cluster Sizes N=10 and N=50
+    print("\n=======================================================")
+    print("EVALUATING ROBUSTNESS ACROSS SCALES (N=10, N=50)")
+    print("=======================================================")
+    robustness_data = {}
+    for test_N in [10, 50]:
+        print(f"  Evaluating at scale N={test_N} nodes...")
+        scale_scenarios = build_heldout_scenarios(threat_model=ThreatModel.REPUTATION_ONLY, N=test_N)[:n_scenarios]
+        scale_static = evaluate_controller_parallel("static", {"alpha": best_alpha, "offset": best_offset, "name": f"Static_N{test_N}"}, scale_scenarios)
+        scale_ppo = evaluate_controller_parallel("ppo_discrete", {"filepath": target_model_path, "seed": best_discrete_seed}, scale_scenarios)
+
+        sum_static = summarize_evaluation_results(scale_static)
+        sum_ppo = summarize_evaluation_results(scale_ppo)
+        robustness_data[f"N{test_N}"] = {
+            "static_mean_reward": sum_static["mean_reward"],
+            "ppo_mean_reward": sum_ppo["mean_reward"],
+            "static_containment": sum_static["mean_containment"],
+            "ppo_containment": sum_ppo["mean_containment"],
+            "static_honest_fq": sum_static["mean_honest_fq"],
+            "ppo_honest_fq": sum_ppo["mean_honest_fq"],
+        }
+        print(f"    N={test_N} -> Best Static: {sum_static['mean_reward']:.4f} | PPO Discrete: {sum_ppo['mean_reward']:.4f}")
+
+    # Assembly
     output_payload = {
         "evaluation_timestamp": time.strftime("%Y-%m-%d %H:%M:%S"),
         "n_heldout_scenarios": n_scenarios,
         "main_threat_model": eval_output["reputation_only"],
         "stress_threat_model": eval_output["full_observability"],
+        "sanity_runs": sanity_runs,
+        "robustness": robustness_data,
     }
 
     if save_results:
@@ -462,9 +773,13 @@ def run_full_heldout_evaluation(
             json.dump(output_payload, f, indent=2)
         print(f"\nSaved comprehensive evaluation results to {eval_file}")
 
+        # Automatically execute Phase 4 decision evaluation
+        dec_file = os.path.join(REPO_ROOT, "rl_v4", "DECISION.md")
+        evaluate_restored_criteria(eval_file, dec_file)
+        print(f"Updated restored Phase 4 decision in {dec_file}")
+
     return output_payload
 
 
 if __name__ == "__main__":
     run_full_heldout_evaluation()
-

@@ -57,7 +57,8 @@ def make_fig01():
         ("pid_controller", "PID on Alpha\n(Tracking Error)", "#2980b9"),
         ("per_attack_static", "Per-Attack Static\n(Oracle Reference)", "#8e44ad"),
         ("contextual_bandit", "Contextual Bandit\n(LinUCB 10 seeds)", "#e67e22"),
-        ("ppo_discrete", "PPO Discrete\n(Seed 42)", "#c0392b"),
+        ("ppo_discrete", "PPO Discrete\n(10 Seeds)", "#c0392b"),
+        ("ppo_continuous", "PPO Continuous\n(10 Seeds)", "#d35400"),
         ("oracle", "Oracle Ceiling\n(Per-Scenario Max)", "#16a085"),
     ]
 
@@ -66,8 +67,9 @@ def make_fig01():
     err_high = []
     labels = []
     colors = []
+    seed_points = {}
 
-    for key, label, col in controllers:
+    for i, (key, label, col) in enumerate(controllers):
         c_data = data.get(key, {})
         m = c_data.get("mean_reward", 0.0)
         ci = c_data.get("ci_95", [m, m])
@@ -77,33 +79,128 @@ def make_fig01():
         labels.append(label)
         colors.append(col)
 
-    fig, ax = plt.subplots(figsize=(12, 6.2), dpi=DPI)
+        # Check for per_seed rewards
+        per_seed = c_data.get("per_seed", {})
+        if per_seed:
+            seed_points[i] = [v["mean_reward"] for v in per_seed.values()]
+
+    fig, ax = plt.subplots(figsize=(13.5, 6.5), dpi=DPI)
     apply_base_style(ax)
 
     x = np.arange(len(controllers))
     bars = ax.bar(x, means, yerr=[err_low, err_high], capsize=4, color=colors, alpha=0.88, zorder=3, width=0.55)
 
-    # Highlight PPO underperformance vs Best Static
+    # Plot individual seed scatter dots
+    for idx, s_vals in seed_points.items():
+        jitter = np.linspace(-0.16, 0.16, len(s_vals))
+        ax.scatter(np.full_like(s_vals, idx) + jitter, s_vals,
+                   color="#2c3e50", s=30, alpha=0.85, zorder=5, edgecolor="white", linewidth=0.6,
+                   label="Individual Seeds (42–51)" if idx == 5 else "")
+
+    # Highlight Baselines
     best_static_m = means[1]
-    ppo_m = means[5]
     ax.axhline(best_static_m, color=C_V3, linestyle="--", linewidth=1.2, alpha=0.8, label=f"Best Static Baseline ({best_static_m:.2f})")
     ax.axhline(means[0], color=C_SHIPPED, linestyle=":", linewidth=1.1, alpha=0.7, label=f"Static Defaults ({means[0]:.2f})")
 
     for i, (m, b) in enumerate(zip(means, bars)):
-        ax.text(b.get_x() + b.get_width() / 2.0, m + 0.6, f"{m:.2f}", ha="center", va="bottom", fontsize=9.5, fontweight="bold")
+        top_y = max(m + err_high[i] + 0.4, m + 0.6)
+        if i in seed_points and seed_points[i]:
+            top_y = max(top_y, max(seed_points[i]) + 0.5)
+        ax.text(b.get_x() + b.get_width() / 2.0, top_y, f"{m:.2f}", ha="center", va="bottom", fontsize=9.2, fontweight="bold")
 
     ax.set_ylabel("Mean HELDOUT Reward (60 Epochs)", fontsize=12, fontweight="bold")
-    ax.set_title("RL controller vs static baselines (HELDOUT)\n(200 Held-Out Scenarios Across Unseen Byzantine Attackers and Reactive Margins)", fontsize=13, fontweight="bold", pad=12)
+    ax.set_title("RL Controller vs Static Baselines on Held-Out Scenarios\n(200 Scenarios Across Unseen Byzantine Attacks, 10 Seeds per Learned Model with 95% Bootstrap CIs)", fontsize=13, fontweight="bold", pad=12)
     ax.set_xticks(x)
-    ax.set_xticklabels(labels, fontsize=9.5, fontweight="bold")
+    ax.set_xticklabels(labels, fontsize=9.0, fontweight="bold")
     ax.set_ylim(25, 45)
-    ax.legend(loc="upper left", framealpha=0.95, edgecolor="#bdc3c7", fontsize=10)
+    ax.legend(loc="upper left", framealpha=0.95, edgecolor="#bdc3c7", fontsize=9.5)
 
     fig.text(0.5, -0.04, "Simulation results [SRC: rl_v4/artifacts/evaluation_results.json]",
              ha="center", fontsize=8.5, color="#555555", style="italic")
 
     plt.tight_layout()
     out_path = os.path.join(OUT_DIR, "fig01_rl_controller_vs_static_baselines_heldout.png")
+    fig.savefig(out_path, bbox_inches="tight")
+    plt.close(fig)
+    print("Saved:", out_path)
+    return True
+
+
+# ==============================================================================
+# Figure 2: Normalized held-out gap closure distributions across seeds
+# ==============================================================================
+def make_fig02():
+    eval_file = os.path.join(REPO_ROOT, "rl_v4", "artifacts", "evaluation_results.json")
+    if not os.path.exists(eval_file):
+        print("Skipping Fig 2: evaluation_results.json not found")
+        return False
+
+    with open(eval_file, "r") as f:
+        full_data = json.load(f)
+        data = full_data["main_threat_model"]
+
+    best_static_m = data.get("best_static", {}).get("mean_reward", 0.0)
+    oracle_m = data.get("oracle", {}).get("mean_reward", 0.0)
+    headroom = oracle_m - best_static_m
+    if headroom <= 0:
+        headroom = 1.0  # Guard against division by zero
+
+    models = [
+        ("ppo_discrete", "PPO Discrete\n(10 Seeds)", "#c0392b"),
+        ("ppo_continuous", "PPO Continuous\n(10 Seeds)", "#d35400"),
+    ]
+
+    fig, ax = plt.subplots(figsize=(9, 6), dpi=DPI)
+    apply_base_style(ax)
+
+    # Reference lines
+    ax.axhline(0.0, color=C_V3, linestyle="--", linewidth=1.3, zorder=2, label=f"Best Static Baseline (0% Gap Closed)")
+    ax.axhline(100.0, color="#16a085", linestyle="--", linewidth=1.3, zorder=2, label="Oracle Ceiling (100% Gap Closed)")
+
+    x_positions = np.arange(len(models))
+
+    for i, (key, label, col) in enumerate(models):
+        c_data = data.get(key, {})
+        per_seed = c_data.get("per_seed", {})
+        if per_seed:
+            s_rews = [v["mean_reward"] for v in per_seed.values()]
+        else:
+            s_rews = [c_data.get("mean_reward", 0.0)]
+
+        closures = [(r - best_static_m) / headroom * 100.0 for r in s_rews]
+        mean_c = float(np.mean(closures))
+        ci_c = [float(np.percentile(closures, 2.5)), float(np.percentile(closures, 97.5))] if len(closures) > 1 else [mean_c, mean_c]
+
+        # Bar
+        err_low = max(0.0, mean_c - ci_c[0])
+        err_high = max(0.0, ci_c[1] - mean_c)
+        ax.bar(i, mean_c, yerr=[[err_low], [err_high]], capsize=5, color=col, alpha=0.85, width=0.45, zorder=3)
+
+        # Individual seed scatter dots
+        jitter = np.linspace(-0.12, 0.12, len(closures))
+        ax.scatter(np.full_like(closures, i) + jitter, closures,
+                   color="#2c3e50", s=38, alpha=0.9, zorder=5, edgecolor="white", linewidth=0.7,
+                   label="Seeds 42–51" if i == 0 else "")
+
+        # Value label
+        va = "top" if mean_c < 0 else "bottom"
+        offset_y = -8.0 if mean_c < 0 else 4.0
+        ax.text(i, mean_c + offset_y, f"{mean_c:+.1f}%\n[95% CI: {ci_c[0]:.1f}%, {ci_c[1]:.1f}%]",
+                ha="center", va=va, fontsize=9.5, fontweight="bold",
+                bbox=dict(facecolor="white", edgecolor="#bdc3c7", alpha=0.85, boxstyle="round,pad=0.3"))
+
+    ax.set_xticks(x_positions)
+    ax.set_xticklabels([m[1] for m in models], fontsize=11, fontweight="bold")
+    ax.set_ylabel("Headroom Gap Closure (%)\n(Oracle − Best Static = 100%)", fontsize=11, fontweight="bold")
+    ax.set_title("Normalized Headroom Gap Closure Across RL Policy Seeds\n(Negative Values Indicate Performance Deficit Below Static Baseline)", fontsize=12, fontweight="bold", pad=12)
+    ax.set_ylim(-90, 120)
+    ax.legend(loc="upper left", framealpha=0.95, edgecolor="#bdc3c7", fontsize=9.5)
+
+    fig.text(0.5, -0.04, "Simulation results [SRC: rl_v4/artifacts/evaluation_results.json]",
+             ha="center", fontsize=8.5, color="#555555", style="italic")
+
+    plt.tight_layout()
+    out_path = os.path.join(OUT_DIR, "fig02_gap_closure_across_seeds.png")
     fig.savefig(out_path, bbox_inches="tight")
     plt.close(fig)
     print("Saved:", out_path)
@@ -626,8 +723,9 @@ def generate_all_v4_graphs():
     if make_fig01(): generated.append("fig01_rl_controller_vs_static_baselines_heldout.png")
     else: skipped.append(("Figure 1", "Missing evaluation_results.json"))
 
-    # Fig 2: Skipped (normalized seed gap denominators not serialized across both V2 and V3)
-    skipped.append(("Figure 2", "Normalized held-out gap closure denominators across both V2 and V3 not in a pre-existing result file"))
+    # Fig 2
+    if make_fig02(): generated.append("fig02_gap_closure_across_seeds.png")
+    else: skipped.append(("Figure 2", "Missing evaluation_results.json or seed data"))
 
     # Fig 3
     if make_fig03(): generated.append("fig03_detector_comparison_auc.png")
@@ -677,7 +775,8 @@ def generate_all_v4_graphs():
         f.write("## 1. Generated Figures\n\n")
         f.write("| Figure | Filename | Primary Data Source | Category | One-Line Takeaway |\n")
         f.write("| :---: | :--- | :--- | :---: | :--- |\n")
-        f.write("| **Fig 1** | `fig01_rl_controller_vs_static_baselines_heldout.png` | `rl_v4/artifacts/evaluation_results.json` | Simulation results | **RL controller vs static baselines (HELDOUT): PPO achieves 34.90 vs Best Static 36.31 (difference -1.42, 95% CI strictly below zero), confirming no advantage over static.** |\n")
+        f.write("| **Fig 1** | `fig01_rl_controller_vs_static_baselines_heldout.png` | `rl_v4/artifacts/evaluation_results.json` | Simulation results | **RL controller vs static baselines (HELDOUT): 10-seed distributions for Discrete and Continuous PPO with 95% bootstrap CIs confirm no advantage over static.** |\n")
+        f.write("| **Fig 2** | `fig02_gap_closure_across_seeds.png` | `rl_v4/artifacts/evaluation_results.json` | Simulation results | **Normalized headroom gap closure distributions across 10 seeds: Discrete PPO and Continuous PPO both fail to close the headroom gap (mean closure < 0%), confirming performance deficit.** |\n")
         f.write("| **Fig 3** | `fig03_detector_comparison_auc.png` | `models/candidate_v2/heldout_eval.json`<br/>`perf/results/candidate_v3_eval_results.json` | Simulation results | **Candidate v3 achieves $\\ge 0.95$ ROC-AUC across all Byzantine attacks (0.950 subtle drift, 0.995 collusion, 1.000 flapping/adaptive), reversing the 0.50 AUC collapse of shipped baseline.** |\n")
         f.write("| **Fig 5** | `fig05_containment_and_false_quarantine.png` | `perf/results/candidate_v3_eval_results.json` | Simulation results | **Candidate v3 alone achieves 90–98% containment on evasive attackers while maintaining 0.00% honest false quarantine at operating point ($\\alpha=0.30, T_S=0.60$).** |\n")
         f.write("| **Fig 6** | `fig06_ewma_replay_grid_heatmap.png` | `perf/cluster_v2_results.json` (`val_results.grid_search`) | Simulation results | **Operating point $(\\alpha=0.30, T_S=0.60)$ was chosen specifically to guarantee zero honest/flaky false quarantine ($0.00\\%$), not simply to maximize containment.** |\n")

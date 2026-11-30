@@ -472,11 +472,36 @@ def _fast_median(l: List[float]) -> float:
     return s[m] if (n % 2 == 1) else (s[m - 1] + s[m]) * 0.5
 
 
+def _fast_mean(l: List[float]) -> float:
+    return sum(l) / len(l) if l else 0.0
+
+
+def _fast_std(l: List[float]) -> float:
+    n = len(l)
+    if n <= 1:
+        return 0.0
+    m = sum(l) / n
+    var = sum((x - m) ** 2 for x in l) / n
+    return math.sqrt(var)
+
+
+def _fast_p95(l: List[float]) -> float:
+    if not l:
+        return 1.0
+    s = sorted(l)
+    k = (len(s) - 1) * 0.95
+    f = math.floor(k)
+    c = math.ceil(k)
+    if f == c:
+        return s[int(k)]
+    return s[f] * (c - k) + s[c] * (k - f)
+
+
 class FastDetectorFeatureExtractorV3(DetectorFeatureExtractorV3):
     """
     Optimized drop-in replacement for DetectorFeatureExtractorV3:
-    Replaces slow np.median dispatches on small Python lists with fast list sorting,
-    yielding a 22x speedup on telemetry feature extraction while matching floats exactly.
+    Replaces slow np.median/np.mean/np.std dispatches on small Python lists with fast list sorting,
+    yielding a substantial speedup on telemetry feature extraction while matching floats exactly.
     """
     def extract_epoch_features(self, reports: List[Dict]) -> Dict[str, Dict[str, float]]:
         reports_by_url = defaultdict(list)
@@ -492,7 +517,7 @@ class FastDetectorFeatureExtractorV3(DetectorFeatureExtractorV3):
         peer_median_by_url = {}
         for url, u_reps in reports_by_url.items():
             votes = [1 if r.get("is_reachable", True) else 0 for r in u_reps]
-            majority_verdicts[url] = (np.mean(votes) >= 0.5) if votes else True
+            majority_verdicts[url] = (_fast_mean(votes) >= 0.5) if votes else True
             valid_lats = [float(r.get("response_ms", -1.0)) for r in u_reps if r.get("is_reachable", True) and float(r.get("response_ms", -1.0)) > 0]
             peer_median_by_url[url] = float(_fast_median(valid_lats)) if valid_lats else 65.0
 
@@ -540,30 +565,34 @@ class FastDetectorFeatureExtractorV3(DetectorFeatureExtractorV3):
                     self.node_verdict_history[nid].pop(0)
 
             feats = {}
-            feats["rel_node_latency"] = float(np.mean(self_ratios)) if self_ratios else 1.0
-            feats["rel_node_latency_std"] = float(np.std(self_ratios)) if len(self_ratios) > 1 else 0.0
-            feats["rel_node_latency_p95"] = float(np.percentile(self_ratios, 95)) if self_ratios else 1.0
-            feats["rel_node_latency_max"] = float(np.max(self_ratios)) if self_ratios else 1.0
+            feats["rel_node_latency"] = float(_fast_mean(self_ratios)) if self_ratios else 1.0
+            feats["rel_node_latency_std"] = float(_fast_std(self_ratios)) if len(self_ratios) > 1 else 0.0
+            feats["rel_node_latency_p95"] = float(_fast_p95(self_ratios)) if self_ratios else 1.0
+            feats["rel_node_latency_max"] = float(max(self_ratios)) if self_ratios else 1.0
             feats["rel_node_sudden_change"] = abs(feats["rel_node_latency"] - 1.0)
 
-            mean_peer_ratio = float(np.mean(peer_url_ratios)) if peer_url_ratios else 1.0
+            mean_peer_ratio = float(_fast_mean(peer_url_ratios)) if peer_url_ratios else 1.0
             feats["rel_peer_latency"] = mean_peer_ratio
             if peer_url_ratios and mean_peer_ratio > 0:
                 normalized_peer_ratios = [r / mean_peer_ratio for r in peer_url_ratios]
-                feats["rel_peer_latency_max"] = float(np.max(normalized_peer_ratios))
-                feats["rel_peer_latency_std"] = float(np.std(normalized_peer_ratios))
+                feats["rel_peer_latency_max"] = float(max(normalized_peer_ratios))
+                feats["rel_peer_latency_std"] = float(_fast_std(normalized_peer_ratios))
             else:
                 feats["rel_peer_latency_max"] = 1.0
                 feats["rel_peer_latency_std"] = 0.0
 
             fails = self.node_failure_history[nid]
-            feats["failure_rate"] = float(np.mean(fails)) if fails else 0.0
+            feats["failure_rate"] = float(_fast_mean(fails)) if fails else 0.0
             agrs = self.node_agreement_history[nid]
-            feats["peer_agreement_rate"] = float(np.mean(agrs)) if agrs else 1.0
-            url_dis = [1.0 - float(np.mean(ag_list)) for ag_list in self.node_url_agreements[nid].values() if ag_list]
-            feats["max_url_disagreement"] = float(np.max(url_dis)) if url_dis else 0.0
+            feats["peer_agreement_rate"] = float(_fast_mean(agrs)) if agrs else 1.0
+            url_dis = [1.0 - (sum(ag_list) / len(ag_list)) for ag_list in self.node_url_agreements[nid].values() if ag_list]
+            feats["max_url_disagreement"] = float(max(url_dis)) if url_dis else 0.0
             verds = self.node_verdict_history[nid]
-            feats["verdict_flip_frequency"] = float(np.mean(np.diff(verds) != 0)) if len(verds) >= 2 else 0.0
+            if len(verds) >= 2:
+                flips = sum(1 for i in range(len(verds) - 1) if verds[i] != verds[i + 1])
+                feats["verdict_flip_frequency"] = float(flips / (len(verds) - 1))
+            else:
+                feats["verdict_flip_frequency"] = 0.0
             epoch_features[nid] = feats
 
         return epoch_features

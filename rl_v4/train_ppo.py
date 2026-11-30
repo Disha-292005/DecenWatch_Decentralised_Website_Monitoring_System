@@ -33,6 +33,7 @@ from rl_v4.env_closed import (
     ThreatModel,
     ACTION_PROFILES,
     DEFAULT_ALPHA,
+    DEFAULT_HEALTHY_T,
 )
 from rl_v4.models import DiscreteActorCritic, ContinuousActorCritic, OBS_DIM, NUM_PROFILES
 
@@ -200,6 +201,15 @@ class VectorEnvManager:
         pass
 
 
+def decode_continuous_action(raw_act: np.ndarray) -> np.ndarray:
+    raw_act = np.asarray(raw_act, dtype=np.float32).flatten()
+    alpha = float(np.clip(DEFAULT_ALPHA + raw_act[0] * 0.15, 0.05, 0.50))
+    off_h = float(np.clip(raw_act[1] * 0.10, -0.20, 0.20))
+    off_s = float(np.clip(raw_act[2] * 0.10, -0.20, 0.20))
+    off_f = float(np.clip(raw_act[3] * 0.10, -0.20, 0.20))
+    return np.array([alpha, off_h, off_s, off_f], dtype=np.float32)
+
+
 def train_ppo(
     mode: str = "discrete",
     seed: int = 42,
@@ -227,6 +237,8 @@ def train_ppo(
         artifacts_dir = os.path.join(REPO_ROOT, "rl_v4", "artifacts")
     chkpt_dir = os.path.join(artifacts_dir, "checkpoints", f"ppo_{mode}_seed{seed}")
     os.makedirs(chkpt_dir, exist_ok=True)
+    usage_dir = os.path.join(artifacts_dir, "profile_usage")
+    os.makedirs(usage_dir, exist_ok=True)
 
     discrete = (mode == "discrete")
     vec_env = SubprocVectorEnv(num_envs=num_envs, discrete_actions=discrete, base_seed=1000 + seed * 10)
@@ -257,6 +269,7 @@ def train_ppo(
     next_chkpt_step = checkpoint_interval
     curr_obs = torch.tensor(vec_env.reset_all(), dtype=torch.float32)
     curr_done = torch.zeros(num_envs, dtype=torch.float32)
+    profile_counts = np.zeros(NUM_PROFILES, dtype=np.int64)
 
     start_time = time.time()
     num_updates = total_steps // batch_size
@@ -283,8 +296,17 @@ def train_ppo(
             # Convert action for env step
             if discrete:
                 env_actions = action.cpu().numpy()
+                for a in env_actions:
+                    if 0 <= a < NUM_PROFILES:
+                        profile_counts[a] += 1
             else:
-                env_actions = action.cpu().numpy()
+                raw_acts = action.cpu().numpy()
+                env_actions = np.array([decode_continuous_action(a) for a in raw_acts], dtype=np.float32)
+                # Map to closest discrete profile for histogram tracking
+                for a in env_actions:
+                    diffs = [abs(a[0] - p["alpha"]) + abs((a[1] - DEFAULT_HEALTHY_T) - p["offset"]) for p in ACTION_PROFILES]
+                    closest_idx = int(np.argmin(diffs))
+                    profile_counts[closest_idx] += 1
 
             next_obs, reward, done, infos = vec_env.step(env_actions)
             reward_buffer[step] = torch.tensor(reward, dtype=torch.float32)
@@ -293,6 +315,8 @@ def train_ppo(
 
             for info in infos:
                 step_containments.append(info.get("containment", 0.0))
+                step_honest_fqs.append(info.get("honest_false_quar", 0.0))
+                step_flaky_fqs.append(info.get("flaky_false_quar", 0.0))
                 step_honest_fqs.append(info.get("honest_false_quar", 0.0))
                 step_flaky_fqs.append(info.get("flaky_false_quar", 0.0))
 
@@ -397,12 +421,34 @@ def train_ppo(
                   f"Rew: {mean_rew:6.2f} | Cont: {mean_cnt:.3f} | HFQ: {mean_h_fq:.4f} | "
                   f"Ent: {mean_ent:.3f} | FPS: {log_entry['fps']}")
 
-    # Save final model and learning curve
+    # Save final model, learning curves (JSON & CSV), and profile usage
     final_model_path = os.path.join(artifacts_dir, f"ppo_{mode}_seed{seed}_final.pt")
     torch.save(agent.state_dict(), final_model_path)
+    
     log_path = os.path.join(artifacts_dir, f"ppo_{mode}_seed{seed}_log.json")
     with open(log_path, "w") as f:
         json.dump(logs, f, indent=2)
+
+    csv_path = os.path.join(artifacts_dir, f"ppo_{mode}_seed{seed}_learning_curve.csv")
+    with open(csv_path, "w") as f:
+        f.write("update,global_step,mean_reward,mean_containment,mean_honest_fq,mean_flaky_fq,entropy,approx_kl,fps\n")
+        for le in logs:
+            f.write(f"{le['update']},{le['global_step']},{le['mean_reward']},{le['mean_containment']},"
+                    f"{le['mean_honest_fq']},{le['mean_flaky_fq']},{le['entropy']},{le['approx_kl']},{le['fps']}\n")
+
+    usage_path = os.path.join(usage_dir, f"ppo_{mode}_seed{seed}_train_profile_usage.json")
+    tot_actions = max(1, int(np.sum(profile_counts)))
+    usage_data = {
+        "mode": mode,
+        "seed": seed,
+        "total_actions": tot_actions,
+        "profile_counts": [int(c) for c in profile_counts],
+        "profile_fractions": [float(c / tot_actions) for c in profile_counts],
+        "max_profile_fraction": float(np.max(profile_counts) / tot_actions),
+        "collapsed": bool((np.max(profile_counts) / tot_actions) > 0.90),
+    }
+    with open(usage_path, "w") as f:
+        json.dump(usage_data, f, indent=2)
 
     vec_env.close()
 
@@ -411,6 +457,8 @@ def train_ppo(
         "seed": seed,
         "final_model_path": final_model_path,
         "log_path": log_path,
+        "csv_path": csv_path,
+        "usage_path": usage_path,
         "agent": agent,
         "logs": logs,
     }

@@ -119,6 +119,7 @@ def run_episode(
     above_thresh = []
     alphas = []
     t_faultys = []
+    honest_quar_counts = {nid: 0 for nid, st in env.nodes.items() if not (st.is_malicious or st.is_flaky)}
 
     terminated = False
     truncated = False
@@ -140,12 +141,17 @@ def run_episode(
         alphas.append(step_info["alpha"])
         t_faultys.append(step_info["T_F"])
 
+        for nid in honest_quar_counts:
+            if nid in env.nodes and env.nodes[nid].tier in (2, 3):
+                honest_quar_counts[nid] += 1
+
     total_reward = float(np.sum(rewards))
     mean_containment = float(np.mean(containments))
     mean_honest_fq = float(np.mean(honest_fq))
     mean_flaky_fq = float(np.mean(flaky_fq))
     mean_churn = float(np.mean(churns))
     mean_above_thresh = float(np.mean(above_thresh))
+    worst_honest_flag_rate = float(max(honest_quar_counts.values()) / 60.0) if honest_quar_counts else 0.0
 
     # Detection delay: first epoch where containment > 0.5 (or max 60)
     delay = 60.0
@@ -166,6 +172,7 @@ def run_episode(
         "containment": mean_containment,
         "honest_false_quar": mean_honest_fq,
         "flaky_false_quar": mean_flaky_fq,
+        "worst_honest_flag_rate": worst_honest_flag_rate,
         "tier_churn": mean_churn,
         "attacker_above_threshold": mean_above_thresh,
         "detection_delay": delay,
