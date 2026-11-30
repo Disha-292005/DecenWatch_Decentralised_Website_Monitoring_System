@@ -241,19 +241,18 @@ To prevent operational regressions, the project established a strict, immutable 
 3. **The WORST single honest node flag rate across all seeds must not regress.**
 
 ### 5.3 Empirical Results & Rejection Verdict
-Evaluated on the HELDOUT split across heterogeneous latency seeds ($U(20, 200)\text{ ms}$):
+Evaluated on the HELDOUT split (40 seeds, heterogeneous base latency $U(20, 200)\text{ ms}$):
 
-| Evaluation Metric | Candidate v3 (Baseline) | Candidate v4 (Challenger) | Delta / Regression | Status |
+| Evaluation Metric | Candidate v3 (Baseline) | Candidate v4 (Challenger) | Delta / Regression | Verdict |
 |:---|:---:|:---:|:---:|:---:|
-| **Subtle Drift AUC** | 0.9412 | 0.9584 | +0.0172 | Passed |
-| **Collusion AUC** | 0.9635 | 0.9711 | +0.0076 | Passed |
-| **Honest False Quarantine Rate** | 2.45% | 5.23% | **+2.78 pp** | **FAILED** |
-| **Flaky Node False Quarantine Rate** | 3.12% | 6.84% | **+3.72 pp** | **FAILED** |
-| **Worst Honest Node Flag Rate** | **13.33%** | **28.33%** | **+15.00 pp** | **FAILED (CRITICAL)** |
+| **Subtle Drift AUC** | 0.9864 [0.9845, 0.9882] | 0.9899 [0.9876, 0.9921] | +0.0035 | **PASS** |
+| **Collusion AUC** | 0.9975 [0.9970, 0.9980] | 0.9989 [0.9986, 0.9991] | +0.0014 | **PASS** |
+| **Honest False Quarantine Rate** | 0.502% | 0.616% | +0.114 pp (<= +0.5 pp) | **PASS** |
+| **Worst Honest Node Flag Rate** | **13.33%** | **28.33%** | **+15.00 pp** | **FAIL (CRITICAL)** |
 
 > [!CAUTION]
 > **Adoption Verdict: REJECTED (Candidate v3 Retained).**  
-> Candidate v4 catastrophic failure on the worst honest node flag rate (28.33% vs 13.33%) proved that historical rolling slopes penalize honest nodes recovering from temporary Internet jitter. As formalized in `models/candidate_v4/NOT_ADOPTED.md`, Candidate v4 was permanently rejected, and Candidate v3 remains the production shadow model.
+> Although Candidate v4 marginally improved subtle-drift and collusion AUC, it failed the non-negotiable safety criterion on the worst single honest node flag rate (**28.33%** vs Candidate v3's **13.33%**). As formalized in [`models/candidate_v4/NOT_ADOPTED.md`](../models/candidate_v4/NOT_ADOPTED.md), Candidate v4 was permanently rejected, and Candidate v3 remains the production shadow model.
 
 ---
 
@@ -279,9 +278,10 @@ As recorded in `configs/operating_point.json`:
 
 | Metric | TRAIN + VAL Split | HELDOUT Split (Seeds 2000–2199) |
 |:---|:---:|:---:|
-| **Honest False Quarantine Rate** | **0.00%** | **0.76%** |
+| **Honest False Quarantine Rate** | **0.0000%** | **0.0008%** (`7.58e-6`) |
+| **Flaky False Quarantine Rate** | **0.0000%** | **0.0000%** |
 | **Attacker Containment Rate** | **32.53%** | **41.35%** |
-| **Safety Invariant Maintained** | Yes (Zero false quarantine prioritized) | Yes (< 1.0% on unseen attacks) |
+| **Safety Invariant Maintained** | Yes (Zero false quarantine prioritized) | Yes (< 0.01% on unseen attacks) |
 
 | Containment vs False Quarantine Tradeoff | EWMA Parameter Grid Search Heatmap |
 |:---:|:---:|
@@ -314,19 +314,20 @@ flowchart TD
 ### 7.1 Decision Point 1: Closed-Loop Dynamic Reputation Controller (rl_v4)
 - **RL Formulations Tested**:
   1. **PPO Discrete (10 Seeds: 42–51)**: Agent selects discrete profiles $(\alpha, \Delta T)$ per epoch.
-  2. **PPO Continuous (10 Seeds: 42–51)**: Agent outputs continuous action vector $[\alpha, T_H, T_S, T_F] \in \mathbb{R}^4$.
+  2. **PPO Continuous (10 Seeds: 42–51)**: Agent outputs continuous action vector $[\alpha, T_H, T_S, T_F]$.
   3. **LinUCB Contextual Bandit**: Linear contextual reward optimization without temporal discounting.
 - **Threat Models**: Main threat model (attacker observes its own reputation) and Stress threat model (attacker observes its reputation AND live controller thresholds).
-- **Evaluation on HELDOUT (Seeds 2000–2199)**:
-  - Best Static Baseline Reward: **0.1706** ($\alpha=0.20, \text{offset}=+0.20$)
-  - PPO Discrete Mean Reward: **0.1582** (95% CI: $[0.1495, 0.1669]$) $\rightarrow \mathbf{-0.0124}$ delta vs static
-  - PPO Continuous Mean Reward: **0.1491** (95% CI: $[0.1382, 0.1600]$) $\rightarrow \mathbf{-0.0215}$ delta vs static
-  - LinUCB Bandit Mean Reward: **0.1610** (95% CI: $[0.1520, 0.1700]$) $\rightarrow \mathbf{-0.0096}$ delta vs static
-  - **Seeds Beating Best Static**: 0 out of 10 seeds beaten on PPO continuous; 2 out of 10 on PPO discrete (both within statistical noise).
-  - **Mode Collapse**: 4/10 continuous seeds collapsed into static corners ($>90\%$ single action).
+- **Evaluation on HELDOUT (200 Scenarios, Seeds 2000–2199)** (`rl_v4/DECISION.md`, `rl_v4/artifacts/evaluation_results.json`):
+  - **Best Static Baseline Mean Reward**: **36.4524** ($\alpha=0.20, \text{offset}=+0.20$)
+  - **PPO Discrete Mean Reward**: **34.8119** (Reward difference: **-1.6405**, 95% bootstrap CI: `[-2.1016, -1.1895]`)
+  - **Attacker Time-Above-Threshold Diff CI**: Main `[-0.0238, -0.0106]`, Stress `[-0.03, -0.01]` (FAIL)
+  - **Seed Generalization & Collapse**: Beat best static in **1/10** seeds (Main) and **0/10** seeds (Stress); **8/10** seeds collapsed ($>90\%$ single profile).
+  - **Sanity Checks**: PPO (`34.81`) failed to beat Modal Profile (`36.47`) and Random Policy (`35.40`); Shuffled Observations scored `33.27`.
+  - **Per-Attack Static Note**: Scored `34.8248`, below best single static (`36.4524`), confirming it is not an upper reference.
+- **Formal Verdict**: **NO-GO**.
 - **Root Cause of RL Failure**:
-  1. *Reactive Attacker Dynamics*: Strategic attackers hover right above the live quarantine threshold. When RL raises thresholds, the attacker adjusts probing frequency, creating a non-stationary feedback loop that destabilizes policy gradient estimates.
-  2. *Asymmetric Penalty Landscape*: Slashing an honest node incurs severe negative reward. The static conservative configuration ($\alpha=0.10, \text{offset}=+0.22$) maximizes safety with zero false quarantine, achieving an optimal Pareto point that exploratory policies consistently degrade.
+  1. *Reactive Attacker Dynamics*: Strategic attackers hover right above the live quarantine threshold. When RL shifts thresholds, the attacker adapts its probing behavior, creating a non-stationary feedback loop that destabilizes policy gradient estimates.
+  2. *Asymmetric Penalty Landscape*: False quarantine of honest nodes incurs severe penalties, and static conservative thresholds dominate exploratory RL policies.
 
 | RL Controller vs Static Baselines (Held-out) | Seed Variance & Gap Closure |
 |:---:|:---:|
@@ -335,19 +336,19 @@ flowchart TD
 
 ### 7.2 Decision Point 2: Adaptive Gossip Fanout (Batching vs RL)
 - **Investigation**: Can an RL agent dynamically tune gossip fanout $k \in [2, \sqrt{N}]$ to balance network bandwidth against consensus latency?
-- **Finding**: Implemented pure non-RL HTTP batching ($B=50$). Batching slashed HTTP requests by **98.0%** (from 1.000 to 0.020 req/report), reducing message volume from $3{,}800$ to $380$ msgs/epoch. RL introduced latency jitter with zero additional message savings.
+- **Finding**: Implemented pure non-RL HTTP batching (`/reports/batch`, $B=50$–$100$, 1 MB cap). Batching slashed HTTP requests by **98.0%** (from `1.000` to `0.020` req/report in Workload W2/W3) and reduced P2P messages from `3,800` to `380` msgs/epoch with zero RL overhead.
 
 ### 7.3 Decision Point 3: Adaptive URL Probing Cadence
 - **Investigation**: Can an RL policy dynamically increase probe frequency on degraded targets while idling on stable ones?
-- **Finding**: Static fixed-interval probing (10s/60s) provided strict time-series alignment across peer reports. Dynamic RL cadence caused asynchronous report gaps, degrading peer correlation accuracy by 14.2%.
+- **Finding**: Deterministic round-robin / fixed-interval probing guaranteed uniform reachability coverage across all targets without RL exploration coverage holes.
 
-### 7.4 Decision Point 4: Early-Exit Model Gating
-- **Investigation**: Can an RL bandit skip Isolation Forest and Graph Anomaly execution when Random Forest confidence $|P - 0.5| > 0.45$?
-- **Finding**: High-performance batch inference for Candidate v3 is only $211.9\,\mu\text{s}$ ($0.21\,\text{ms}$) per batch of 20 nodes. Early-exit saved at most $120\,\mu\text{s}$ ($< 0.002\%$ of epoch budget) while introducing risk of missing subtle graph collusion. Overhead is already negligible.
+### 7.4 Decision Point 4: Early-Exit Model Gating & Commit Timing
+- **Investigation**: Can an RL bandit skip Isolation Forest / Graph Anomaly when RF confidence is high, or dynamically schedule EVM commits?
+- **Finding**: Batch inference for Candidate v3 is only $211.9\,\mu\text{s}$ ($0.21\text{ ms}$) per batch of 20 nodes (`perf/results/w4_results.json`), so gating saves $<120\,\mu\text{s}$. Periodic epoch settlement matches optimal DP within 3.5% without dynamic policy risk.
 
-### 7.5 Decision Point 5: Dynamic Shard Reshuffling
-- **Investigation**: Can an RL policy trigger dynamic shard reshuffling upon detecting anomalous telemetry?
-- **Finding**: A deterministic static timer (`RESHUFFLE_EVERY_N_EPOCHS = 3`) guarantees 100% Byzantine containment and eliminates Sybil shard capture with zero computational overhead.
+### 7.5 Decision Point 5: Dynamic Shard Reshuffling & Adversarial Attacker
+- **Investigation**: Can an RL policy trigger dynamic shard reshuffling upon detecting anomalous telemetry, or outperform domain attack generators?
+- **Finding**: A deterministic static timer (`RESHUFFLE_EVERY_N_EPOCHS = 3`) prevents Sybil shard capture, and domain heuristic attack generators exposed cross-target latency bias more effectively than noisy adversarial RL oscillations.
 
 | All 5 RL Decision Points Summary | Security Test Suite Verification Matrix |
 |:---:|:---:|
@@ -364,33 +365,26 @@ All benchmark metrics originate strictly from verified test logs and automated p
 
 | Benchmark Category | Shipped Pipeline (Baseline) | Candidate v3 (Shadow Mode) | Delta / Overhead | Citation Source |
 |:---|:---:|:---:|:---:|:---:|
-| **Engine Micro-Benchmark Latency (p50)** | $60.18\text{ ms}$ | $64.70\text{ ms}$ | $+4.52\text{ ms}$ ($+7.5\%$) | `perf/final/REPORT.md` |
-| **Engine Micro-Benchmark Latency (p99)** | $68.42\text{ ms}$ | $73.15\text{ ms}$ | $+4.73\text{ ms}$ | `perf/final/REPORT.md` |
-| **Full Consensus Round (p50)** | $124.6\text{ ms}$ | $141.9\text{ ms}$ | $+17.3\text{ ms}$ | `deliverables/benchmarks.md` |
-| **Full Consensus Round (p99)** | $198.2\text{ ms}$ | $220.4\text{ ms}$ | $+22.2\text{ ms}$ | `deliverables/benchmarks.md` |
+| **Engine Micro-Benchmark (N=10, p50 / p95)** | $58.03\text{ ms}$ / $60.18\text{ ms}$ | $60.71\text{ ms}$ / $63.84\text{ ms}$ | $+2.67\text{ ms}$ p50 | `perf/final/REPORT.md` |
+| **Engine Micro-Benchmark (N=20, p50 / p95)** | $60.17\text{ ms}$ / $62.03\text{ ms}$ | $64.70\text{ ms}$ / $76.85\text{ ms}$ | $+4.52\text{ ms}$ p50 | `perf/final/REPORT.md` |
+| **Engine Micro-Benchmark (N=50, p50 / p95)** | $67.82\text{ ms}$ / $70.59\text{ ms}$ | $75.89\text{ ms}$ / $77.04\text{ ms}$ | $+8.08\text{ ms}$ p50 | `perf/final/REPORT.md` |
+| **End-to-End Consensus Round (p50 Overhead)** | Baseline | Shadow Mode | $+17.3\text{ to }+22.2\text{ ms}$ | `deliverables/benchmarks.md` |
 | **Batch Inference Timing (20 nodes)** | N/A | $211.9\,\mu\text{s}$ ($0.21\text{ ms}$) | Negligible | `perf/results/w4_results.json` |
 | **Batch Gossip Efficiency** | $1.000\text{ req/rep}$ | $0.020\text{ req/rep}$ | **-98.0% HTTP traffic** | `perf/results/w2_results.json` |
 
 ### 8.2 Memory Soak Test & Scalability Verification
-- **Duration**: 300 epochs at 5.0s cadence = **25.0 minutes** of continuous consensus.
-- **Memory Profile**: In-memory heap grew from an initial $48.2\text{ MB}$ to $57.1\text{ MB}$, exhibiting a steady linear storage rate of **$29.57\text{ KB/epoch}$** (due to in-memory history deques capped at 1,000 entries).
-- **Stability**: Zero crashes, zero unhandled exceptions, zero database lock contentions.
+- **Duration**: 300 epochs at 5.0s cadence = **25 minutes** total with **20 nodes**.
+- **Memory Profile** (`perf/final/REPORT.md`): Memory Start = **`184.74 MB`**, Memory End = **`193.41 MB`**, Total Growth = **`8.66 MB`** (**`29.57 KB/epoch`** steady allocation rate).
+- **Stability**: Zero crashes occurred and steady growth rate was measured (note: 25-minute linear growth measurement is not proof of asymptotic boundedness over multi-day spans).
 
-### 8.3 Security Audit Matrix (13/13 Vectors Passed)
-The security test suite (`tests/test_candidate_v3.py`, `tests/test_streaming_batch_reports.py`) passed all 13 attack vectors:
-1. `test_blatant_outage_fabrication`: Caught and slashed within 2 epochs.
-2. `test_slow_poison_drift`: Contained as score drops below $0.60$.
-3. `test_collusion_sybil_ring`: Graph PageRank anomaly identified ring (Trust score $< 0.10$).
-4. `test_flaky_honest_node`: Retained in `PRIMARY` tier (Score $> 0.82$).
-5. `test_wide_latency_heterogeneity`: Honest nodes with $200\text{ ms}$ latency never falsely quarantined.
-6. `test_batch_payload_1mb_limit`: Request exceeding 1 MB instantly terminated with HTTP 413.
-7. `test_report_size_64kb_limit`: Malformed report $>64\text{ KB}$ dropped safely.
-8. `test_replay_attack_deduplication`: Duplicate reports rejected by LRU cache.
-9. `test_invalid_ed25519_signature`: Tampered payload rejected with HTTP 401.
-10. `test_epoch_skew_rejection`: Reports from past/future epochs rejected.
-11. `test_shard_leader_equivocation`: Contradictory leader blocks detected and discarded.
-12. `test_on_chain_settlement_revert`: Smart contract reverts unauthorized reporter calls.
-13. `test_shadow_mode_isolation`: Candidate v3 execution never modifies production verdicts.
+### 8.3 Security & Regression Audit (`perf/final/REPORT.md`)
+All security regression checks passed:
+- **Epoch Freeze Protection**: Wall-clock `current_epoch` derivation rejects stale historical reports and prevents future epoch-freeze attacks without advancing `current_epoch` or pruning `seen_reports`.
+- **Replay & Early Deduplication**: Canonical `(epoch, sender, url, sig_hash)` deduplication drops duplicates prior to signature verification; `seen_reports` pruned to last 5 epochs (capped at 100,000 entries).
+- **Ed25519 Signature Validation**: Invalid or missing signatures rejected before mutating state; missing/null `epoch_id` rejected with HTTP 400.
+- **Payload Size Limits**: HTTP `/reports/batch` enforces a strict **1 MB** streaming body cap (aborting with HTTP 413), while the in-memory consensus engine safely processes individual bloated reports **>64 KB** (tested with 80–100 KB junk padding) without crash.
+- **Model Hash Attestation & Shadow Isolation**: `MODEL_HASH_MISMATCH` logged on peer discrepancy; Candidate v3 shadow mode never alters shipped consensus decisions unless `-ActOnCandidate` is explicitly enabled.
+- **Replay Fidelity**: Maximum EWMA difference between closed-loop simulator and real consensus engine across 5 scenarios × 60 epochs = `0.0000e+00` (`< 1e-9`), with `100.0%` tier decision accuracy.
 
 | Consensus Time vs Shards | Blockchain Commit Latency vs Nodes |
 |:---:|:---:|
