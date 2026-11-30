@@ -30,8 +30,10 @@ parser.add_argument("--nodes", type=int, default=int(os.environ.get("NUM_NODES",
 parser.add_argument("--role", type=str, default=os.environ.get("NODE_ROLE", "honest"), help="Default role for all nodes")
 parser.add_argument("--malicious-nodes", type=str, default="", help="Comma-separated list of node IDs to set as malicious, e.g. node_10")
 parser.add_argument("--malicious-role", type=str, default="blatant", help="Role for malicious nodes: blatant, flapping, collusion, subtle_drift, reactive")
+parser.add_argument("--quarantine-nodes", type=str, default="", help="Comma-separated list of node IDs to target for quarantine tier, e.g. node_9")
 parser.add_argument("--flaky-nodes", type=str, default="", help="Comma-separated list of node IDs to set as flaky honest, e.g. node_4")
 parser.add_argument("--epoch-duration", type=int, default=int(os.environ.get("EPOCH_DURATION", "15")), help="Epoch duration in seconds")
+parser.add_argument("--act-on-candidate", action="store_true", help="Apply candidate RL/supervised model to drive live mitigations")
 args = parser.parse_args()
 
 ROLE_MAP = {
@@ -54,12 +56,13 @@ NUM_NODES   = args.nodes
 DEFAULT_ROLE = ROLE_MAP.get(args.role.lower(), args.role)
 MAL_ROLE    = ROLE_MAP.get(args.malicious_role.lower(), args.malicious_role)
 MAL_NODES   = [n.strip() for n in args.malicious_nodes.split(",") if n.strip()]
+QUAR_NODES  = [n.strip() for n in args.quarantine_nodes.split(",") if n.strip()]
 FLAKY_NODES = [n.strip() for n in args.flaky_nodes.split(",") if n.strip()]
 STAGGER_SEC = 2      # seconds between each node launch
 
 processes = []
 
-print(f"Starting {NUM_NODES} nodes on ports {BASE_PORT}–{BASE_PORT + NUM_NODES - 1} (default: {DEFAULT_ROLE}, malicious: {MAL_NODES} as {MAL_ROLE}, flaky: {FLAKY_NODES}, epoch: {args.epoch_duration}s)")
+print(f"Starting {NUM_NODES} nodes on ports {BASE_PORT}–{BASE_PORT + NUM_NODES - 1} (default: {DEFAULT_ROLE}, malicious: {MAL_NODES} as {MAL_ROLE}, quar: {QUAR_NODES}, flaky: {FLAKY_NODES}, act_on_cand: {args.act_on_candidate}, epoch: {args.epoch_duration}s)")
 print(f"Monitoring URLs: {URLS}\n")
 
 for i in range(NUM_NODES):
@@ -69,8 +72,13 @@ for i in range(NUM_NODES):
     node_env = os.environ.copy()
     node_env["EPOCH_DURATION"] = str(args.epoch_duration)
     node_env["MONITORING_INTERVAL"] = str(args.epoch_duration)
+    if args.act_on_candidate:
+        node_env["DECENWATCH_ACT_ON_CANDIDATE"] = "true"
+
     if node_id in MAL_NODES:
         actual_role = MAL_ROLE
+    elif node_id in QUAR_NODES:
+        actual_role = "faulty"
     elif node_id in FLAKY_NODES:
         actual_role = "flaky_honest"
     else:

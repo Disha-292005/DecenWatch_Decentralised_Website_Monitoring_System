@@ -3,12 +3,14 @@
 
 param (
     [int]$Nodes = 20,
-    [int]$EpochDuration = 15,
+    [int]$EpochDuration = 10,
     [int]$DashboardPort = 8501,
     [int]$RunSeconds = 0,
     [string]$MaliciousNodes = "node_10",
     [string]$MaliciousRole = "blatant",
-    [string]$FlakyNodes = "node_4"
+    [string]$QuarantineNodes = "node_9",
+    [string]$FlakyNodes = "node_4",
+    [switch]$ActOnCandidate
 )
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
@@ -29,14 +31,22 @@ Write-Host "  Python Binary  : $Python"
 Write-Host "  Cluster Size   : $Nodes nodes (ports 8005-$((8005 + $Nodes - 1)))"
 Write-Host "  Epoch Duration : $EpochDuration seconds"
 Write-Host "  Dashboard Port : $DashboardPort"
-Write-Host "  ML Mode        : Shipped production pipeline (Candidate v3 in shadow)"
+if ($ActOnCandidate) {
+    Write-Host "  ML Mode        : APPLIED CANDIDATE (Candidate v3 drives live mitigations)" -ForegroundColor Green
+    $env:DECENWATCH_ACT_ON_CANDIDATE = "true"
+} else {
+    Write-Host "  ML Mode        : Shipped production pipeline (Candidate v3 in shadow)"
+}
 if ($MaliciousNodes) {
-    Write-Host "  Attack Mode    : MALICIOUS INJECTION ($MaliciousNodes as $MaliciousRole)" -ForegroundColor Red
+    Write-Host "  Slash Target   : MALICIOUS INJECTION ($MaliciousNodes as $MaliciousRole -> SLASHED)" -ForegroundColor Red
 } else {
     Write-Host "  Attack Mode    : NONE (Honest baseline)"
 }
+if ($QuarantineNodes) {
+    Write-Host "  Quar Target    : ANOMALOUS INJECTION ($QuarantineNodes as faulty -> QUARANTINE)" -ForegroundColor Magenta
+}
 if ($FlakyNodes) {
-    Write-Host "  Flaky Nodes    : FLAKY HONEST ($FlakyNodes with 15% dropout)" -ForegroundColor Yellow
+    Write-Host "  Flaky Nodes    : FLAKY HONEST ($FlakyNodes with 15% dropout -> ALLOW/WARN)" -ForegroundColor Yellow
 }
 Write-Host "==================================================================" -ForegroundColor Cyan
 
@@ -82,8 +92,14 @@ $NodeArgs = "start_20_nodes.py --nodes $Nodes --role honest --epoch-duration $Ep
 if ($MaliciousNodes) {
     $NodeArgs += " --malicious-nodes $MaliciousNodes --malicious-role $MaliciousRole"
 }
+if ($QuarantineNodes) {
+    $NodeArgs += " --quarantine-nodes $QuarantineNodes"
+}
 if ($FlakyNodes) {
     $NodeArgs += " --flaky-nodes $FlakyNodes"
+}
+if ($ActOnCandidate) {
+    $NodeArgs += " --act-on-candidate"
 }
 $NodeProc = Start-Process -FilePath $Python -ArgumentList $NodeArgs -WorkingDirectory $RepoRoot -PassThru -WindowStyle Hidden
 
