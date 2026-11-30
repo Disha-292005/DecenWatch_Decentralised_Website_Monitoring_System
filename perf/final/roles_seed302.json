@@ -1,0 +1,102 @@
+{
+  "node_0": {
+    "role": "blatant",
+    "is_malicious": true,
+    "base_latency": 193.73671949169218
+  },
+  "node_1": {
+    "role": "flapping",
+    "is_malicious": true,
+    "base_latency": 117.02330243788934
+  },
+  "node_2": {
+    "role": "periodic_onoff",
+    "is_malicious": true,
+    "base_latency": 119.62150941243394
+  },
+  "node_3": {
+    "role": "collusion",
+    "is_malicious": true,
+    "base_latency": 105.47298363656849
+  },
+  "node_4": {
+    "role": "subtle_drift",
+    "is_malicious": true,
+    "base_latency": 54.02238746183988
+  },
+  "node_5": {
+    "role": "reactive",
+    "is_malicious": true,
+    "base_latency": 26.757280290529806
+  },
+  "node_6": {
+    "role": "slow_poison",
+    "is_malicious": true,
+    "base_latency": 91.58877712203882
+  },
+  "node_7": {
+    "role": "threshold_prober",
+    "is_malicious": true,
+    "base_latency": 110.66540507667493
+  },
+  "node_8": {
+    "role": "flaky",
+    "is_malicious": false,
+    "base_latency": 159.52797972486437
+  },
+  "node_9": {
+    "role": "honest",
+    "is_malicious": false,
+    "base_latency": 81.12122922466796
+  },
+  "node_10": {
+    "role": "blatant",
+    "is_malicious": true,
+    "base_latency": 194.58388995813766
+  },
+  "node_11": {
+    "role": "flapping",
+    "is_malicious": true,
+    "base_latency": 40.305834552945754
+  },
+  "node_12": {
+    "role": "periodic_onoff",
+    "is_malicious": true,
+    "base_latency": 138.3038142206674
+  },
+  "node_13": {
+    "role": "collusion",
+    "is_malicious": true,
+    "base_latency": 25.163603239234515
+  },
+  "node_14": {
+    "role": "subtle_drift",
+    "is_malicious": true,
+    "base_latency": 59.55083031152183
+  },
+  "node_15": {
+    "role": "reactive",
+    "is_malicious": true,
+    "base_latency": 42.97584734964974
+  },
+  "node_16": {
+    "role": "slow_poison",
+    "is_malicious": true,
+    "base_latency": 196.05510227144137
+  },
+  "node_17": {
+    "role": "threshold_prober",
+    "is_malicious": true,
+    "base_latency": 142.2149515654387
+  },
+  "node_18": {
+    "role": "flaky",
+    "is_malicious": false,
+    "base_latency": 119.7207010810574
+  },
+  "node_19": {
+    "role": "honest",
+    "is_malicious": false,
+    "base_latency": 175.2401870911819
+  }
+}

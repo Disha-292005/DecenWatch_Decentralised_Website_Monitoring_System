@@ -55,7 +55,7 @@
 | **4. Commit Timing** | RL / Bellman DP | Periodic epoch settlement | **Static Settlement Matches RL**: Matches optimal DP within 3.5% without dynamic policy risk. |
 | **5. Closed-Loop Attacker**| Adversarial RL | Domain heuristic generators | **Domain Modeling Beats RL**: Heuristics uncovered latency bias; RL produced high-churn noise. |
 
-*Takeaway*: Evaluated across five decision points, RL achieved no win over static baselines. With 29/29 tests passing, all performance, security, and detection improvements came entirely from non-RL fixes and the supervised detector.
+*Takeaway*: Evaluated across five decision points, RL achieved no win over static baselines. A closed-loop RL controller on the v3 detector (10 seeds discrete, 10 continuous, plus a bandit, against reactive attackers) did not beat the best static configuration (reward difference: -1.6405, 95% bootstrap CI: [-2.1016, -1.1895] read from rl_v4/artifacts/evaluation_results.json; Discrete PPO mean 34.8119 vs Best Static 36.4524). Production setting: static alpha=0.20, offset +0.20. Note that "per-attack static" scored 34.8248, below best single static (36.4524), so it is not an upper reference. State that the RL reward was the simplified 4-term version (see rl_v4/DEVIATIONS.md). With 29/29 tests passing, all performance, security, and detection improvements came entirely from non-RL fixes and the supervised detector.
 
 ---
 

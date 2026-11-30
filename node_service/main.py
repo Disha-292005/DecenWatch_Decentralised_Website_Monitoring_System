@@ -1631,6 +1631,59 @@ async def get_consensus_reputations():
         "engine_type": "enhanced"
     }
 
+@app.get("/shadow/status")
+async def get_shadow_status():
+    """
+    Returns per-node shadow scoring status, model hash, and 60-epoch history:
+    - shipped score: current shipped pipeline score
+    - shadow candidate score: candidate v3 calibrated score
+    - hypothetical tier: tier if candidate were active
+    - model hash: candidate model hash
+    - last 60 epochs: recent telemetry and scoring history
+    """
+    if not ml_consensus:
+        return {"error": "ML consensus engine not available"}
+        
+    act_on_candidate = bool(
+        getattr(ml_consensus, "act_on_candidate", False)
+        or os.getenv("DECENWATCH_ACT_ON_CANDIDATE", "false").lower() in ("true", "1")
+    )
+    
+    nodes_status = {}
+    all_node_ids = set(ml_consensus.reputation.keys()) | set(ml_consensus.shadow_candidate_scores.keys())
+    
+    for nid in sorted(all_node_ids):
+        shipped_s = float(ml_consensus.reputation.get(nid, ml_consensus.ewma_reputations.get(nid, 1.0)))
+        shadow_s = float(ml_consensus.shadow_candidate_scores.get(nid, ml_consensus.shadow_ewma_reputations.get(nid, 1.0)))
+        shadow_ewma = float(ml_consensus.shadow_ewma_reputations.get(nid, shadow_s))
+        
+        if shadow_ewma > 0.60:
+            hypo_tier = "PRIMARY"
+        elif shadow_ewma > 0.38:
+            hypo_tier = "MONITORING"
+        elif shadow_ewma > 0.20:
+            hypo_tier = "QUARANTINE"
+        else:
+            hypo_tier = "SLASHED"
+            
+        history_60 = list(ml_consensus.shadow_history.get(nid, []))[-60:]
+        
+        nodes_status[nid] = {
+            "shipped_score": shipped_s,
+            "shadow_candidate_score": shadow_s,
+            "shadow_ewma": shadow_ewma,
+            "hypothetical_tier": hypo_tier,
+            "model_hash": ml_consensus.candidate_model_hash,
+            "last_60_epochs": history_60,
+        }
+        
+    return {
+        "model_hash": ml_consensus.candidate_model_hash,
+        "candidate_loaded": ml_consensus.candidate_loaded,
+        "act_on_candidate": act_on_candidate,
+        "nodes": nodes_status,
+    }
+
 @app.get("/verdict")
 async def get_verdicts():
     """Get final verdicts from consensus with node reputations"""

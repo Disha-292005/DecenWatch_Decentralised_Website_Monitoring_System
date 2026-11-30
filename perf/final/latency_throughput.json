@@ -1,0 +1,63 @@
+{
+  "status": "PASS",
+  "samples_per_point": 30,
+  "fleet_sizes": [
+    10,
+    20,
+    50
+  ],
+  "measured_shadow_overhead_p50_ms": 4.523549985606223,
+  "benchmarks": {
+    "N_10": {
+      "shipped_baseline": {
+        "p50_latency_ms": 58.03290000767447,
+        "p95_latency_ms": 60.182019995409064,
+        "throughput_reports_per_sec": 171.59774098035146
+      },
+      "shadow_mode": {
+        "p50_latency_ms": 60.70630002068356,
+        "p95_latency_ms": 63.84055500966496,
+        "throughput_reports_per_sec": 164.46646718116727
+      },
+      "cutover_candidate": {
+        "p50_latency_ms": 60.93204999342561,
+        "p95_latency_ms": 62.28399000247009,
+        "throughput_reports_per_sec": 164.43819364206635
+      }
+    },
+    "N_20": {
+      "shipped_baseline": {
+        "p50_latency_ms": 60.1732500072103,
+        "p95_latency_ms": 62.02569999441039,
+        "throughput_reports_per_sec": 331.7283036055891
+      },
+      "shadow_mode": {
+        "p50_latency_ms": 64.69679999281652,
+        "p95_latency_ms": 76.85471999575383,
+        "throughput_reports_per_sec": 303.274085608162
+      },
+      "cutover_candidate": {
+        "p50_latency_ms": 63.81665004300885,
+        "p95_latency_ms": 68.87938001018482,
+        "throughput_reports_per_sec": 310.84583298672453
+      }
+    },
+    "N_50": {
+      "shipped_baseline": {
+        "p50_latency_ms": 67.81944999238476,
+        "p95_latency_ms": 70.59306499431841,
+        "throughput_reports_per_sec": 736.5121574344371
+      },
+      "shadow_mode": {
+        "p50_latency_ms": 75.89480001479387,
+        "p95_latency_ms": 77.03864999639336,
+        "throughput_reports_per_sec": 657.1789787022946
+      },
+      "cutover_candidate": {
+        "p50_latency_ms": 75.49324998399243,
+        "p95_latency_ms": 78.34547497041058,
+        "throughput_reports_per_sec": 662.5021639018861
+      }
+    }
+  }
+}

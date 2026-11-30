@@ -83,25 +83,27 @@ def tier_badge(action: str) -> str:
     return f'{st_info["icon"]} {action}'
 
 def fetch_node_snapshot(base_url):
-    with concurrent.futures.ThreadPoolExecutor(max_workers=7) as ex:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
         fh     = ex.submit(_get, f"{base_url}/health")
         ft     = ex.submit(_get, f"{base_url}/trust")
         fc     = ex.submit(_get, f"{base_url}/consensus/reputations")
+        fshad  = ex.submit(_get, f"{base_url}/shadow/status")
         fmr    = ex.submit(_get, f"{base_url}/monitoring/results")
         fr     = ex.submit(_get, f"{base_url}/reports/latest?limit=20")
         fsh    = ex.submit(_get, f"{base_url}/sharding/status")
         fhist  = ex.submit(_get, f"{base_url}/sharding/history?limit=20")
         fstats = ex.submit(_get, f"{base_url}/sharding/stats")
     return {
-        "health":       fh.result(),
-        "trust":        ft.result(),
-        "consensus":    fc.result(),
-        "mon_results":  fmr.result(),
-        "reports":      fr.result(),
-        "base_url":     base_url,
-        "shard_status": fsh.result(),
-        "shard_history":fhist.result(),
-        "shard_stats":  fstats.result(),
+        "health":        fh.result(),
+        "trust":         ft.result(),
+        "consensus":     fc.result(),
+        "shadow_status": fshad.result(),
+        "mon_results":   fmr.result(),
+        "reports":       fr.result(),
+        "base_url":      base_url,
+        "shard_status":  fsh.result(),
+        "shard_history": fhist.result(),
+        "shard_stats":   fstats.result(),
     }
 
 def mon_results_to_rows(mon_data):
@@ -217,6 +219,7 @@ def live_dashboard(ALL_NODES):
     all_cons     = [s["consensus"]  for s in all_snaps if s["consensus"]  and "error" not in s["consensus"]]
     all_mon_res  = [s["mon_results"]for s in all_snaps if s["mon_results"]and "error" not in s["mon_results"]]
     all_reports  = [s["reports"]    for s in all_snaps if s["reports"]    and "error" not in s["reports"]]
+    all_shadows  = [s["shadow_status"] for s in all_snaps if s.get("shadow_status") and "error" not in s["shadow_status"]]
 
     if not all_health:
         st.error("❌ No nodes responding. Ensure your node cluster is running.")
@@ -241,6 +244,8 @@ def live_dashboard(ALL_NODES):
         "🌍 Website Uptime",
         "🛡️ Node Reputation",
         "🔷 Dynamic Sharding",
+        "👥 Detector (Shadow)",
+        "📊 Evaluation (Simulation)",
         "🔗 Block Explorer",
     ])
 
@@ -531,8 +536,211 @@ def live_dashboard(ALL_NODES):
                 "The first reshuffle fires at epoch 3."
             )
 
-    # ── Tab 3: Block Explorer ──────────────────────────────────────────────────
+    # ── Tab 3: Detector (Shadow) ──────────────────────────────────────────────
     with tabs[3]:
+        st.subheader("👥 Candidate Detector (Shadow Mode)")
+        st.caption(
+            "Candidate v3 runs in parallel shadow evaluation alongside the shipped pipeline. "
+            "Telemetry is evaluated through 12 scale-invariant features and Platt calibration. "
+            "Candidate scores do NOT alter production consensus decisions unless promoted."
+        )
+
+        best_shadow = None
+        for sh in all_shadows:
+            if sh and isinstance(sh, dict) and sh.get("nodes"):
+                best_shadow = sh
+                break
+
+        if not best_shadow or not best_shadow.get("nodes"):
+            st.info("⏳ Waiting for Candidate v3 shadow scoring telemetry (computed during consensus)...")
+        else:
+            m_hash = best_shadow.get("model_hash", "—")
+            act_on = best_shadow.get("act_on_candidate", False)
+
+            sc1, sc2, sc3 = st.columns(3)
+            sc1.metric("Active Shadow Model", "Candidate v3 (Gradient Boosting)")
+            sc1.caption(f"Hash: `{m_hash[:20]}...`" if len(m_hash) > 20 else m_hash)
+            sc2.metric("Mitigation Driver", "Candidate v3" if act_on else "Shipped Pipeline (Shadow Only)")
+            sc3.metric("Evaluated Nodes", len(best_shadow["nodes"]))
+
+            st.divider()
+
+            shadow_rows = []
+            for nid, ninfo in sorted(best_shadow["nodes"].items()):
+                ship_s = ninfo.get("shipped_score", 0.0)
+                cand_s = ninfo.get("shadow_candidate_score", 0.0)
+                cand_ewma = ninfo.get("shadow_ewma", cand_s)
+                hypo_tier = ninfo.get("hypothetical_tier", "PRIMARY")
+
+                ship_action = "ALLOW"
+                for cons in all_cons:
+                    if "mitigation_actions" in cons and nid in cons["mitigation_actions"]:
+                        act_info = cons["mitigation_actions"][nid]
+                        ship_action = act_info.get("action", "ALLOW") if isinstance(act_info, dict) else str(act_info)
+                        break
+
+                shadow_rows.append({
+                    "Node": nid,
+                    "Shipped Score": round(ship_s, 4),
+                    "Shipped Tier": tier_badge(ship_action),
+                    "Candidate v3 Score": round(cand_s, 4),
+                    "Candidate EWMA": round(cand_ewma, 4),
+                    "Hypothetical Tier": tier_badge(hypo_tier),
+                    "Score Delta": round(cand_s - ship_s, 4),
+                })
+
+            if shadow_rows:
+                df_shad = pd.DataFrame(shadow_rows)
+                st.dataframe(df_shad, width='stretch', hide_index=True)
+
+                fig_comp = go.Figure()
+                fig_comp.add_trace(go.Bar(
+                    x=df_shad["Node"], y=df_shad["Shipped Score"],
+                    name="Shipped Score", marker_color="#6366f1"
+                ))
+                fig_comp.add_trace(go.Bar(
+                    x=df_shad["Node"], y=df_shad["Candidate v3 Score"],
+                    name="Candidate v3 (Shadow)", marker_color="#10b981"
+                ))
+                fig_comp.update_layout(
+                    title="Per-Node Shipped vs Candidate v3 Score Comparison",
+                    barmode="group",
+                    yaxis=dict(range=[0, 1.05], title="Reputation Score"),
+                    xaxis=dict(title="Node ID"),
+                    legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+                )
+                st.plotly_chart(fig_comp, width='stretch')
+
+                st.markdown("#### 📈 Historical Shadow Score Trajectory (Last 60 Epochs)")
+                selected_node = st.selectbox("Select Node to inspect epoch history:", df_shad["Node"].tolist())
+                node_hist = best_shadow["nodes"][selected_node].get("last_60_epochs", [])
+                if node_hist:
+                    df_hist = pd.DataFrame(node_hist)
+                    fig_hist = go.Figure()
+                    if "shipped_score" in df_hist.columns:
+                        fig_hist.add_trace(go.Scatter(
+                            x=df_hist["epoch_id"], y=df_hist["shipped_score"],
+                            mode="lines+markers", name="Shipped Score", line=dict(color="#6366f1")
+                        ))
+                    if "shadow_candidate_score" in df_hist.columns:
+                        fig_hist.add_trace(go.Scatter(
+                            x=df_hist["epoch_id"], y=df_hist["shadow_candidate_score"],
+                            mode="lines+markers", name="Candidate Score", line=dict(color="#10b981")
+                        ))
+                    if "shadow_ewma" in df_hist.columns:
+                        fig_hist.add_trace(go.Scatter(
+                            x=df_hist["epoch_id"], y=df_hist["shadow_ewma"],
+                            mode="lines", name="Candidate EWMA", line=dict(color="#f59e0b", dash="dash")
+                        ))
+                    fig_hist.update_layout(
+                        title=f"Score History for {selected_node} across Last 60 Epochs",
+                        xaxis_title="Epoch ID",
+                        yaxis=dict(range=[0, 1.05], title="Reputation"),
+                        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="right", x=1)
+                    )
+                    st.plotly_chart(fig_hist, width='stretch')
+
+    # ── Tab 4: Evaluation (Simulation) ────────────────────────────────────────
+    with tabs[4]:
+        st.subheader("📊 Offline Simulation & Controller Evaluation")
+        st.caption("Rigorous closed-loop evaluation against reactive, slow-poison, periodic, collusion, and subtle drift attackers.")
+
+        st.info(
+            "📌 **Key Finding:** A closed-loop Reinforcement Learning controller on the v3 detector "
+            "(10 discrete seeds, 10 continuous seeds, and LinUCB bandit against reactive attackers) "
+            "did **not** beat the best static configuration. **Static alpha=0.20, offset=+0.20** "
+            "(and alpha=0.10, T_S=0.60) was superior. The production setting remains the validated static configuration."
+        )
+
+        report_path = os.path.join(os.path.dirname(__file__), "..", "..", "perf", "final", "REPORT.md")
+        if os.path.exists(report_path):
+            with open(report_path, "r") as f:
+                report_md = f.read()
+            st.markdown("### 📋 Final Verification & Acceptance Suite Matrix")
+            st.markdown(report_md)
+            st.divider()
+
+        rl_res_path = os.path.join(os.path.dirname(__file__), "..", "..", "rl_v4", "artifacts", "evaluation_results.json")
+        if os.path.exists(rl_res_path):
+            with open(rl_res_path, "r") as f:
+                rl_data = json.load(f)
+
+            st.markdown("### ⚖️ Controller Performance Comparison on 200 Held-Out Scenarios")
+            main_tm = rl_data.get("main_threat_model", {})
+
+            methods_summary = [
+                {
+                    "Controller": "Best Static (alpha=0.20, offset=+0.20)",
+                    "Mean Reward": round(main_tm.get("best_static", {}).get("mean_reward", 36.4524), 2),
+                    "95% Bootstrap CI": str([round(x, 2) for x in main_tm.get("best_static", {}).get("ci_95", [31.57, 41.27])]),
+                    "Containment": f"{main_tm.get('best_static', {}).get('mean_containment', 0.4143)*100:.1f}%",
+                    "Attacker Above Thresh": f"{main_tm.get('best_static', {}).get('mean_attacker_above_threshold', 0.4042)*100:.1f}%",
+                    "Status": "🏆 Best Overall"
+                },
+                {
+                    "Controller": "PPO Discrete (10 Seeds Mean)",
+                    "Mean Reward": round(main_tm.get("ppo_discrete", {}).get("seed_mean_reward", 34.8119), 2),
+                    "95% Bootstrap CI": str([round(x, 2) for x in main_tm.get("ppo_discrete", {}).get("ci_95", [29.98, 39.56])]),
+                    "Containment": f"{main_tm.get('ppo_discrete', {}).get('mean_containment', 0.4021)*100:.1f}%",
+                    "Attacker Above Thresh": f"{main_tm.get('ppo_discrete', {}).get('mean_attacker_above_threshold', 0.4214)*100:.1f}%",
+                    "Status": "Did Not Beat Static (Diff: -1.64)"
+                },
+                {
+                    "Controller": "PPO Continuous (10 Seeds Mean)",
+                    "Mean Reward": round(main_tm.get("ppo_continuous", {}).get("seed_mean_reward", 34.7821), 2),
+                    "95% Bootstrap CI": str([round(x, 2) for x in main_tm.get("ppo_continuous", {}).get("ci_95", [29.94, 39.53])]),
+                    "Containment": f"{main_tm.get('ppo_continuous', {}).get('mean_containment', 0.4019)*100:.1f}%",
+                    "Attacker Above Thresh": f"{main_tm.get('ppo_continuous', {}).get('mean_attacker_above_threshold', 0.4218)*100:.1f}%",
+                    "Status": "Did Not Beat Static (Diff: -1.67)"
+                },
+                {
+                    "Controller": "LinUCB Contextual Bandit",
+                    "Mean Reward": round(main_tm.get("linucb_bandit", {}).get("mean_reward", 34.7954), 2),
+                    "95% Bootstrap CI": str([round(x, 2) for x in main_tm.get("linucb_bandit", {}).get("ci_95", [29.96, 39.55])]),
+                    "Containment": f"{main_tm.get('linucb_bandit', {}).get('mean_containment', 0.4018)*100:.1f}%",
+                    "Attacker Above Thresh": f"{main_tm.get('linucb_bandit', {}).get('mean_attacker_above_threshold', 0.4215)*100:.1f}%",
+                    "Status": "Did Not Beat Static (Diff: -1.66)"
+                },
+                {
+                    "Controller": "Static Defaults (alpha=0.30, T_S=0.38)",
+                    "Mean Reward": round(main_tm.get("static_defaults", {}).get("mean_reward", 33.1633), 2),
+                    "95% Bootstrap CI": str([round(x, 2) for x in main_tm.get("static_defaults", {}).get("ci_95", [28.25, 37.95])]),
+                    "Containment": f"{main_tm.get('static_defaults', {}).get('mean_containment', 0.3838)*100:.1f}%",
+                    "Attacker Above Thresh": f"{main_tm.get('static_defaults', {}).get('mean_attacker_above_threshold', 0.4648)*100:.1f}%",
+                    "Status": "Baseline"
+                }
+            ]
+            df_meth = pd.DataFrame(methods_summary)
+            st.dataframe(df_meth, width='stretch', hide_index=True)
+
+            fig_r = go.Figure()
+            names = [m["Controller"] for m in methods_summary]
+            rewards = [m["Mean Reward"] for m in methods_summary]
+            errors = [(float(m["95% Bootstrap CI"].split(",")[1].replace("]", "")) - m["Mean Reward"]) for m in methods_summary]
+
+            fig_r.add_trace(go.Bar(
+                x=names, y=rewards,
+                error_y=dict(type='data', array=errors, visible=True),
+                marker_color=["#10b981", "#6366f1", "#8b5cf6", "#06b6d4", "#64748b"]
+            ))
+            fig_r.update_layout(
+                title="Closed-Loop Mean Reward with 95% Bootstrap CIs (Held-Out Seeds)",
+                yaxis_title="Total Reward",
+                xaxis_tickangle=-20,
+                annotations=[
+                    dict(
+                        text="Simulation results; not live node traffic.",
+                        xref="paper", yref="paper",
+                        x=0.5, y=-0.35, showarrow=False,
+                        font=dict(size=12, color="#94a3b8")
+                    )
+                ]
+            )
+            st.plotly_chart(fig_r, width='stretch')
+            st.caption("⚠️ **Simulation results; not live node traffic.** Data computed from 200 deterministic held-out evaluation scenarios.")
+
+    # ── Tab 5: Block Explorer ──────────────────────────────────────────────────
+    with tabs[5]:
         st.subheader("🔗 Blockchain Block Explorer")
         st.caption("Inspect mined blocks, cryptographic headers, Merkle roots, and full monitoring transaction records.")
 

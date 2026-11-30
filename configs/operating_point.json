@@ -1,0 +1,95 @@
+{
+  "selected_configuration": {
+    "name": "alpha=0.10_TS=0.60_off=+0.22",
+    "alpha": 0.1,
+    "T_S": 0.6,
+    "offset": 0.22,
+    "T_H": 0.82,
+    "T_F": 0.42
+  },
+  "default_baseline": {
+    "name": "alpha=0.30_TS=0.38_off=+0.00",
+    "alpha": 0.3,
+    "T_S": 0.38,
+    "offset": 0.0,
+    "T_H": 0.6,
+    "T_F": 0.2
+  },
+  "evidence_path": "perf/results/operating_point_grid_results.json",
+  "train_val_metrics": {
+    "chosen_containment": 0.3252777777777778,
+    "chosen_honest_fq": 0.0,
+    "chosen_flaky_fq": 0.0,
+    "chosen_combined_fq": 0.0,
+    "baseline_containment": 0.31472222222222224,
+    "baseline_honest_fq": 3.367003367003367e-05,
+    "baseline_flaky_fq": 0.00037037037037037035,
+    "baseline_combined_fq": 9.680134680134679e-05
+  },
+  "heldout_metrics": {
+    "chosen": {
+      "containment_rep_ci": [
+        0.41350000000000003,
+        0.35566406250000004,
+        0.4701473958333333
+      ],
+      "honest_fq_rep_ci": [
+        7.575757575757576e-06,
+        0.0,
+        2.2727272727272726e-05
+      ],
+      "flaky_fq_rep_ci": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "containment_full_ci": [
+        0.40985416666666663,
+        0.3522083333333333,
+        0.4662093749999999
+      ],
+      "honest_fq_full_ci": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "flaky_fq_full_ci": [
+        0.00014583333333333335,
+        0.0,
+        0.00037500000000000006
+      ]
+    },
+    "baseline": {
+      "containment_rep_ci": [
+        0.3822291666666667,
+        0.32601979166666667,
+        0.43747968750000005
+      ],
+      "honest_fq_rep_ci": [
+        6.683501683501683e-05,
+        8.314393939393957e-06,
+        0.0001568181818181818
+      ],
+      "flaky_fq_rep_ci": [
+        2.7777777777777776e-05,
+        0.0,
+        8.333333333333332e-05
+      ],
+      "containment_full_ci": [
+        0.38485416666666666,
+        0.3279973958333333,
+        0.44043750000000004
+      ],
+      "honest_fq_full_ci": [
+        2.2263071895424835e-05,
+        0.0,
+        5.290032679738561e-05
+      ],
+      "flaky_fq_full_ci": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    }
+  }
+}

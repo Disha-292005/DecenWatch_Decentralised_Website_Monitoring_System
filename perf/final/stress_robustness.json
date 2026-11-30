@@ -1,0 +1,43 @@
+{
+  "status": "PASS",
+  "details": {
+    "fleet_N_10": {
+      "N": 10,
+      "containment": 0.7333333333333333,
+      "pass": true
+    },
+    "fleet_N_50": {
+      "N": 50,
+      "containment": 0.7366666666666666,
+      "pass": true
+    },
+    "wide_latency_U20_200": {
+      "honest_false_quar": 0.0,
+      "pass": true
+    },
+    "node_churn_30pct": {
+      "pass": true,
+      "epochs_tested": 30
+    },
+    "packet_loss": {
+      "loss_0pct": {
+        "loss_rate": 0.0,
+        "packets_sent": 400,
+        "packets_delivered": 400,
+        "pass": true
+      },
+      "loss_5pct": {
+        "loss_rate": 0.05,
+        "packets_sent": 400,
+        "packets_delivered": 384,
+        "pass": true
+      },
+      "loss_20pct": {
+        "loss_rate": 0.2,
+        "packets_sent": 400,
+        "packets_delivered": 318,
+        "pass": true
+      }
+    }
+  }
+}

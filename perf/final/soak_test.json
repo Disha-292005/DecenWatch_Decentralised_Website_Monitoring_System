@@ -1,0 +1,10 @@
+{
+  "status": "PASS",
+  "epochs": 300,
+  "nodes": 20,
+  "mem_start_mb": 184.7421875,
+  "mem_end_mb": 193.40625,
+  "mem_growth_mb": 8.6640625,
+  "growth_per_epoch_kb": 29.573333333333334,
+  "seen_reports_bounded": true
+}

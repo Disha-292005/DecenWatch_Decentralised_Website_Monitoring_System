@@ -1,113 +1,162 @@
-# DecenWatch: Manual Operation Guide
+# DecenWatch: Manual Cluster & Live Attack Operation Guide
 
-This guide details how to manually launch the DecenWatch peer-to-peer monitoring network and the live Streamlit dashboard on Windows using the pinned virtual environment.
-
----
-
-## 1. Prerequisites & Environment
-
-All commands must be run from the repository root using the pinned virtual environment:
-- **Python Executable**: `.\venv\Scripts\python.exe`
-- **Streamlit**: `.\venv\Scripts\python.exe -m streamlit`
-- **Network Ports**:
-  - Monitoring Nodes: `http://localhost:8005` through `http://localhost:8024` (ports 8005–8024, 20 nodes total)
-  - P2P Gossip Sockets: ports 9005–9024
-  - Streamlit Dashboard: `http://localhost:8501`
+This guide provides instructions to manually launch the 20-node DecenWatch peer-to-peer monitoring network, inject live attackers and flaky nodes, inspect shadow detector telemetry, and view live results on the Streamlit dashboard.
 
 ---
 
-## 2. Startup Commands
+## 1. Quick Start (One-Click Launch)
 
-### Step A: Start the 20 Monitoring Nodes
-In Terminal 1:
-```powershell
-.\venv\Scripts\python.exe start_20_nodes.py --nodes 20 --role honest --epoch-duration 15
-```
-* **Flags**:
-  * `--nodes 20`: Spawns 20 independent node processes (ports 8005–8024).
-  * `--role honest`: Default behavior for all nodes is honest truthful reporting.
-  * `--epoch-duration 15`: Consensus epoch length in seconds (defaults to 15s; production uses 60s).
-* **Logs**: Node logs are saved to `logs/node_1.log` through `logs/node_20.log`.
-* **Shutdown**: Press `Ctrl+C` in Terminal 1 to gracefully terminate all 20 processes.
-
-### Step B: Start the Streamlit Dashboard
-In Terminal 2:
-```powershell
-.\venv\Scripts\python.exe -m streamlit run dashboard\src\app.py --server.port 8501 --server.headless true
-```
-* **Dashboard URL**: Open [http://localhost:8501](http://localhost:8501) in your browser.
-* **Seed Node**: The dashboard automatically connects to seed node `http://127.0.0.1:8005`, queries `/peers`, and discovers all 20 nodes in the mesh.
-* **Auto-Refresh**: Live metrics and shard assignments update every 5 seconds.
-* **Shutdown**: Press `Ctrl+C` in Terminal 2 to stop Streamlit.
-
----
-
-## 3. One-Click Automated Startup Script
-
-For convenience, run the PowerShell script from `deliverables/`:
+From PowerShell in the repository root:
 ```powershell
 .\deliverables\start_manual.ps1
 ```
-This script launches the 20-node cluster in the background, starts Streamlit, monitors cluster health, prints the dashboard URL, and cleanly terminates all node and dashboard processes upon pressing `Ctrl+C`.
+By default, this script:
+1. Verifies/starts the local Hardhat blockchain on port `8545`.
+2. Spawns **20 monitoring nodes** on ports `8005`–`8024` with:
+   - **`node_10`** injected as a live **blatant** attacker (`-MaliciousNodes "node_10" -MaliciousRole "blatant"`).
+   - **`node_4`** configured as a **flaky honest** node (`-FlakyNodes "node_4"` with 15% random dropouts).
+   - The remaining 18 nodes running as fully honest monitors.
+3. Launches the Streamlit dashboard on `http://localhost:8501`.
+4. Waits for all nodes to peer and loads the dashboard.
+5. Shuts down all processes cleanly when you press `Ctrl+C`.
 
 ---
 
-## 4. Manual Mode Verification
+## 2. Running Specific Live Attack Scenarios
 
-### Absence of Automated Attackers or RL Controllers
-- **No Automated Attack Scripts**: By default, `start_20_nodes.py` sets `--malicious-nodes ""` and `--role honest`. No simulated attack scripts or adversarial generators (`rl/attacks.py`, `rl/attacks_v2.py`, `perf/run_shadow_cluster.py`) are active during normal startup.
-- **No RL Policy Deployed**: The runtime consensus pipeline (`EnhancedMLConsensusEngine` in `node_service/src/ml_consensus_engine.py`) uses purely deterministic feature extraction and the shipped tree models (Random Forest + Isolation Forest + Meta-Learner). No reinforcement learning policy or neural controller is loaded or active in the execution path.
-- **Candidate v3 in Shadow Mode**: When `models/candidate_v3` is present, the node initializes `Candidate v3` strictly in **shadow mode**. It computes scale-invariant normalized latency features and logs `SHADOW_EVAL` lines without altering any live routing, reputation scores, or tiering decisions.
+You can test different adversarial attack vectors by passing parameters to `start_manual.ps1`:
 
-### Dashboard Settings
-The Streamlit dashboard (`dashboard/src/app.py`) is strictly a **read-only observer with manual controls**. It contains:
-- **No auto-simulation loop**.
-- **No attack injection toggle**.
-- Keep the dashboard in its default state; it will automatically visualize live honest network telemetry.
+### Attack Options (`-MaliciousRole`):
+1. **`blatant`** (Default):
+   - Node constantly reports false website status (reports UP sites as DOWN, fake response times 10,000–20,000 ms, or invalid SSL).
+   - Expected Outcome: The consensus engine detects blatant lying immediately. Reputation drops to 0.0, placing `node_10` in **QUARANTINE** and then **SLASHED**.
+   ```powershell
+   .\deliverables\start_manual.ps1 -MaliciousNodes "node_10" -MaliciousRole "blatant" -FlakyNodes "node_4"
+   ```
+
+2. **`flapping`**:
+   - Node behaves intermittently, toggling between honest and faulty behavior (50% failure rate).
+   - Expected Outcome: Increased variance triggers RF and peer-agreement penalties; node drops into **MONITORING** or **QUARANTINE**.
+   ```powershell
+   .\deliverables\start_manual.ps1 -MaliciousNodes "node_10" -MaliciousRole "flapping" -FlakyNodes "node_4"
+   ```
+
+3. **`collusion`**:
+   - Multiple colluding nodes (e.g. `node_9,node_10`) report coordinated false telemetry.
+   - Expected Outcome: Peer agreement graph anomaly detection isolates the minority clique and reduces their Graph Trust scores.
+   ```powershell
+   .\deliverables\start_manual.ps1 -MaliciousNodes "node_9,node_10" -MaliciousRole "collusion" -FlakyNodes "node_4"
+   ```
+
+4. **`subtle_drift`**:
+   - Node introduces a subtle 3–10% latency elevation and 3–10% simulated packet drop rate.
+   - Expected Outcome: Isolation Forest and Candidate v3 shadow detector capture peer-relative latency drift without false alarming on honest peers.
+   ```powershell
+   .\deliverables\start_manual.ps1 -MaliciousNodes "node_10" -MaliciousRole "subtle_drift" -FlakyNodes "node_4"
+   ```
+
+5. **`reactive`**:
+   - Adaptive adversary that monitors reputation thresholds and attempts to stay just above quarantine limits.
+   - Expected Outcome: Shipped EWMA smoothing and Candidate v3 scale-invariant features track and contain the attacker over successive epochs.
+   ```powershell
+   .\deliverables\start_manual.ps1 -MaliciousNodes "node_10" -MaliciousRole "reactive" -FlakyNodes "node_4"
+   ```
+
+6. **Pure Honest Baseline** (Zero Attacks):
+   ```powershell
+   .\deliverables\start_manual.ps1 -MaliciousNodes "" -FlakyNodes ""
+   ```
 
 ---
 
-## 5. Dashboard Controls & Manual Operation
+## 3. Expected Dashboard Tiers & Network Behavior
 
-When visiting `http://localhost:8501`, the following interactive controls and inspection tabs are available:
+When viewing the dashboard at **`http://localhost:8501`** under the default injection:
 
-### Sidebar Controls
-1. **`▶ Trigger Fresh Scan` Button**:
-   - Manually broadcasts a monitoring probe request (`POST /monitor`) across all active nodes for target URLs (`https://google.com`, `https://github.com`, `https://httpbin.org`).
-   - Forces nodes to execute an out-of-band monitoring cycle and broadcast reports.
-2. **Cluster Status Indicator**: Displays count of active connected nodes (e.g. `🌐 Network: 20 active nodes`).
-
-### Tabbed Views
-1. **`🌍 Website Uptime`**:
-   - Table displaying real-time probe results across all monitored websites: reachability status (`🟢 UP` / `🔴 DOWN`), HTTP status code, response time in milliseconds, SSL validity (`✅` / `❌`), and timestamp.
-   - Interactive Plotly bar chart displaying average latency per website.
-2. **`🛡️ Node Reputation`**:
-   - Global node leaderboard sorted by reputation score (0.0 to 1.0).
-   - Trust tier badge: `🟢 ALLOW`, `🟡 WARN`, `🟠 QUARANTINE`, `🔴 SLASHED`.
-   - Assigned shard ID for each node.
-   - Color-coded Plotly bar chart of reputation distribution.
-3. **`🔷 Dynamic Sharding`**:
-   - Current epoch, last reshuffle epoch, and active shard count.
-   - Shard cards showing elected Shard Leader (`👑 node_X`) and member nodes.
-   - Trust tier distribution donut chart and per-shard tier composition stacked bar chart.
-   - Historical reshuffle audit trail and node migration table.
-4. **`🔗 Block Explorer`**:
-   - Dropdown selection to inspect individual mined blocks (`Block #N - Hash: ...`).
-   - Header details: Block ID, Timestamp, Producer Node ID, Previous Block Hash, Merkle Root, Shard ID.
-   - Table of monitoring transactions contained within each block.
+| Node ID | Injected Behavior | Expected Trust Tier | Dashboard Status Badge | Action Taken |
+| :--- | :--- | :--- | :--- | :--- |
+| **`node_10`** | Blatant Attacker | **QUARANTINE / SLASHED** | 🔴 `SLASHED` or 🟠 `QUARANTINE` | Blocked from consensus, isolated from primary shard |
+| **`node_4`** | Flaky Honest (15% dropouts) | **PRIMARY / MONITORING** | 🟢 `ALLOW` or 🟡 `WARN` | Retained in network; **ZERO false quarantine** |
+| **All Other Nodes** | Honest Monitors | **PRIMARY** | 🟢 `ALLOW` (Reputation ~0.999) | Active in primary shard, producing blocks |
 
 ---
 
-## 6. Manual Runtime Node Injection (Optional Testing)
+## 4. CLI Inspection & REST API Endpoints
 
-If you want to manually test Byzantine fault tolerance without scripts, you can change an individual node's behavior mode dynamically via its HTTP API:
+While the cluster is running, you can inspect node state directly from another terminal:
 
+### 1. Peer Discovery (`/peers`)
+Verify that node `node_1` (port 8005) sees all 19 other nodes in the mesh:
 ```powershell
-# Set node_6 to report malicious telemetry:
-Invoke-RestMethod -Uri "http://127.0.0.1:8010/node/mode" -Method Post -ContentType "application/json" -Body '{"mode":"malicious"}'
-
-# Revert node_6 back to honest behavior:
-Invoke-RestMethod -Uri "http://127.0.0.1:8010/node/mode" -Method Post -ContentType "application/json" -Body '{"mode":"honest"}'
+curl http://localhost:8005/peers
+# Returns JSON with total_peers: 19 and peer URLs for ports 8006-8024
 ```
-Available manual modes: `honest`, `malicious`, `faulty`, `suspicious`, `anomalous_malicious`.
 
+### 2. Candidate v3 Shadow Detector Status (`/shadow/status`)
+Inspect real-time shadow detector output on node `node_1`:
+```powershell
+curl http://localhost:8005/shadow/status
+```
+Example JSON response:
+```json
+{
+  "node_id": "node_1",
+  "current_epoch": 12,
+  "act_on_candidate": false,
+  "model_hash": "9757ec17001fbd7d94e221370251787c8a0050807be18597f8c0529dcfd0be3c",
+  "nodes": {
+    "node_10": {
+      "shipped_score": 0.0,
+      "candidate_score": 0.019,
+      "hypothetical_tier": "SLASHED",
+      "history_epochs": [7, 8, 9, 10, 11, 12]
+    },
+    "node_4": {
+      "shipped_score": 0.998,
+      "candidate_score": 0.975,
+      "hypothetical_tier": "PRIMARY",
+      "history_epochs": [7, 8, 9, 10, 11, 12]
+    }
+  }
+}
+```
+
+### 3. Consensus Reputations (`/consensus/reputations`)
+Inspect consensus reputation scores across the cluster:
+```powershell
+curl http://localhost:8005/consensus/reputations
+```
+
+### 4. Dynamic Sharding Status (`/sharding/status`)
+Inspect shard allocations, elected shard leaders, and quarantined nodes:
+```powershell
+curl http://localhost:8005/sharding/status
+```
+
+---
+
+## 5. Dashboard Features & Tab Guide
+
+Navigate to `http://localhost:8501` to explore the tabs:
+
+1. **🌍 Website Uptime**: Real-time HTTP reachability, latency, and SSL status across monitored websites.
+2. **🛡️ Node Reputation**: Global leaderboard of node reputations, tier badges, and shard assignments.
+3. **👥 Detector (Shadow)**:
+   - Candidate v3 model integrity verification (SHA-256 hash check).
+   - Side-by-side comparison table of Shipped score vs Candidate score and hypothetical tier.
+   - 60-epoch historical score trajectory chart comparing shipped vs candidate detector outputs.
+4. **📊 Evaluation (Simulation)**:
+   - Full evaluation report rendered from `perf/final/REPORT.md`.
+   - Closed-loop RL controller benchmark table from `rl_v4/artifacts/evaluation_results.json`.
+   - Plotly bar chart with 95% bootstrap confidence intervals.
+   - Footnote stating: *"Simulation results; not live node traffic."*
+5. **🔷 Dynamic Sharding & Block Explorer**:
+   - Real-time shard allocations, elected shard leaders, and blockchain block inspection.
+
+---
+
+## 6. Clean Shutdown
+
+To stop the entire cluster and dashboard:
+- Simply press **`Ctrl+C`** in the PowerShell window running `start_manual.ps1`.
+- The script automatically sends termination signals to all 20 node processes, Hardhat blockchain, and Streamlit dashboard.

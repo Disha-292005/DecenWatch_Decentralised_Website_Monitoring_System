@@ -28,21 +28,38 @@ import argparse
 parser = argparse.ArgumentParser(description="Start cluster of monitoring nodes")
 parser.add_argument("--nodes", type=int, default=int(os.environ.get("NUM_NODES", "20")), help="Number of nodes to spawn")
 parser.add_argument("--role", type=str, default=os.environ.get("NODE_ROLE", "honest"), help="Default role for all nodes")
-parser.add_argument("--malicious-nodes", type=str, default="", help="Comma-separated list of node IDs to set as malicious, e.g. node_2")
-parser.add_argument("--malicious-role", type=str, default="malicious", help="Role for malicious nodes (e.g. malicious, subtle_malicious, flaky_honest)")
+parser.add_argument("--malicious-nodes", type=str, default="", help="Comma-separated list of node IDs to set as malicious, e.g. node_10")
+parser.add_argument("--malicious-role", type=str, default="blatant", help="Role for malicious nodes: blatant, flapping, collusion, subtle_drift, reactive")
+parser.add_argument("--flaky-nodes", type=str, default="", help="Comma-separated list of node IDs to set as flaky honest, e.g. node_4")
 parser.add_argument("--epoch-duration", type=int, default=int(os.environ.get("EPOCH_DURATION", "15")), help="Epoch duration in seconds")
 args = parser.parse_args()
 
+ROLE_MAP = {
+    "blatant": "malicious",
+    "subtle_drift": "anomalous_malicious",
+    "flapping": "faulty",
+    "collusion": "malicious",
+    "reactive": "malicious",
+    "flaky": "flaky_honest",
+    "flaky_honest": "flaky_honest",
+    "malicious": "malicious",
+    "faulty": "faulty",
+    "suspicious": "suspicious",
+    "anomalous_malicious": "anomalous_malicious",
+    "honest": "honest"
+}
+
 BASE_PORT   = 8005
 NUM_NODES   = args.nodes
-DEFAULT_ROLE = args.role
-MAL_ROLE    = args.malicious_role
+DEFAULT_ROLE = ROLE_MAP.get(args.role.lower(), args.role)
+MAL_ROLE    = ROLE_MAP.get(args.malicious_role.lower(), args.malicious_role)
 MAL_NODES   = [n.strip() for n in args.malicious_nodes.split(",") if n.strip()]
+FLAKY_NODES = [n.strip() for n in args.flaky_nodes.split(",") if n.strip()]
 STAGGER_SEC = 2      # seconds between each node launch
 
 processes = []
 
-print(f"Starting {NUM_NODES} nodes on ports {BASE_PORT}–{BASE_PORT + NUM_NODES - 1} (default role: {DEFAULT_ROLE}, malicious: {MAL_NODES} as {MAL_ROLE}, epoch: {args.epoch_duration}s)")
+print(f"Starting {NUM_NODES} nodes on ports {BASE_PORT}–{BASE_PORT + NUM_NODES - 1} (default: {DEFAULT_ROLE}, malicious: {MAL_NODES} as {MAL_ROLE}, flaky: {FLAKY_NODES}, epoch: {args.epoch_duration}s)")
 print(f"Monitoring URLs: {URLS}\n")
 
 for i in range(NUM_NODES):
@@ -53,11 +70,15 @@ for i in range(NUM_NODES):
     node_env["EPOCH_DURATION"] = str(args.epoch_duration)
     node_env["MONITORING_INTERVAL"] = str(args.epoch_duration)
     if node_id in MAL_NODES:
-        node_env["NODE_ROLE"] = MAL_ROLE
-        node_env[f"NODE_ROLE_{node_id.upper()}"] = MAL_ROLE
+        actual_role = MAL_ROLE
+    elif node_id in FLAKY_NODES:
+        actual_role = "flaky_honest"
     else:
-        node_env["NODE_ROLE"] = DEFAULT_ROLE
-        node_env[f"NODE_ROLE_{node_id.upper()}"] = DEFAULT_ROLE
+        actual_role = DEFAULT_ROLE
+
+    node_env["NODE_ROLE"] = actual_role
+    node_env["NODE_MODE"] = actual_role
+    node_env[f"NODE_ROLE_{node_id.upper()}"] = actual_role
 
     # All previously started nodes are peers
     peer_urls = [f"http://localhost:{BASE_PORT + j}" for j in range(i)]
@@ -77,7 +98,7 @@ for i in range(NUM_NODES):
     with open(log_path, "w") as log_f:
         proc = subprocess.Popen(cmd, env=node_env, stdout=log_f, stderr=log_f)
 
-    role_str = "anomalous_malicious" if node_id in MAL_NODES else DEFAULT_ROLE
+    role_str = actual_role
     processes.append((node_id, port, proc))
     print(f"  [{i+1:02d}/{NUM_NODES}] Started {node_id} on port {port} ({role_str}) (peers: {len(peer_urls)})  PID={proc.pid}")
 

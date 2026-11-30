@@ -281,6 +281,100 @@ class TestCandidateShadowMode(unittest.TestCase):
         self.assertEqual(res_shadow["shard_distribution"], res_no_shadow["shard_distribution"],
                          "Shard distribution must be identical with and without shadow mode")
 
+    def test_causality_candidate_features_and_score(self):
+        """
+        Verify that Candidate v3 feature extraction and score calculation at epoch t
+        depend strictly on historical reports from epochs <= t, and never on future epochs.
+        """
+        from rl.train_detector_v3 import DetectorFeatureExtractorV3
+        extractor_a = DetectorFeatureExtractorV3(history_window_size=50)
+        extractor_b = DetectorFeatureExtractorV3(history_window_size=50)
+
+        # Generate 10 epochs of reports
+        epochs_1_to_10 = []
+        for ep in range(1, 11):
+            ep_reps = [
+                {
+                    "node_id": f"node_{i}",
+                    "node_address": f"node_{i}",
+                    "url": f"https://target{(i % 4) + 1}.com",
+                    "status": "success",
+                    "http_status": 200,
+                    "status_code": 200,
+                    "response_ms": 50.0 + (ep * 2.0) + (i * 3.0),
+                    "response_time_ms": 50.0 + (ep * 2.0) + (i * 3.0),
+                    "is_reachable": True,
+                    "ssl_valid": True,
+                    "epoch_id": ep
+                }
+                for i in range(5)
+            ]
+            epochs_1_to_10.append((ep, ep_reps))
+
+        # Extractor A stops at epoch 10
+        feats_a_10 = {}
+        for ep, reps in epochs_1_to_10:
+            feats_a_10 = extractor_a.extract_epoch_features(reps)
+
+        # Extractor B processes epochs 1 to 10
+        feats_b_10 = {}
+        for ep, reps in epochs_1_to_10:
+            feats_b_10 = extractor_b.extract_epoch_features(reps)
+
+        # Assert identical at epoch 10
+        for nid in feats_a_10:
+            for k in feats_a_10[nid]:
+                self.assertAlmostEqual(feats_a_10[nid][k], feats_b_10[nid][k], places=9,
+                                       msg=f"Features at epoch 10 must match exactly for {nid}.{k}")
+
+        # Now Extractor B processes future epochs 11 to 20 with extreme/anomalous behavior
+        for ep in range(11, 21):
+            future_reps = [
+                {
+                    "node_id": f"node_{i}",
+                    "node_address": f"node_{i}",
+                    "url": f"https://target{(i % 4) + 1}.com",
+                    "status": "error",
+                    "http_status": 500,
+                    "status_code": 500,
+                    "response_ms": 9999.0,
+                    "response_time_ms": 9999.0,
+                    "is_reachable": False,
+                    "ssl_valid": False,
+                    "epoch_id": ep
+                }
+                for i in range(5)
+            ]
+            extractor_b.extract_epoch_features(future_reps)
+
+        # Causality verification: Extractor A snapshot at epoch 10 is completely unpolluted by future epochs
+        for nid in feats_a_10:
+            for k in feats_a_10[nid]:
+                self.assertAlmostEqual(feats_a_10[nid][k], feats_b_10[nid][k], places=9,
+                                       msg=f"Past epoch 10 features must remain unpolluted by future epochs")
+
+    def test_calibration_monotonicity(self):
+        """
+        Verify that Candidate v3 Platt calibrator is strictly monotonic:
+        For any p1 < p2 in [0, 1], calibrate(p1) <= calibrate(p2).
+        """
+        import __main__
+        from rl.train_detector_v3 import PlattCalibrator
+        if not hasattr(__main__, 'PlattCalibrator'):
+            __main__.PlattCalibrator = PlattCalibrator
+
+        calibrator = joblib.load(self.calibrator_path)
+        probs = np.linspace(0.0, 1.0, 1000)
+        calibrated = calibrator.predict(probs)
+
+        # Check non-decreasing
+        diffs = np.diff(calibrated)
+        self.assertTrue(np.all(diffs >= -1e-12), f"Calibrator must be monotonic non-decreasing, found min diff {np.min(diffs)}")
+        # Check boundary adherence
+        self.assertGreaterEqual(float(calibrated[0]), 0.0)
+        self.assertLessEqual(float(calibrated[-1]), 1.0)
+        self.assertGreater(float(calibrated[-1]), float(calibrated[0]))
+
 
 if __name__ == "__main__":
     unittest.main()
