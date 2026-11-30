@@ -651,9 +651,9 @@ class DecenWatchEnvV4:
 
         # Reset controller
         self.curr_alpha = float(np.clip(initial_alpha, 0.05, 0.50))
-        self.curr_T_H = float(np.clip(DEFAULT_HEALTHY_T + initial_offset, 0.40, 0.85))
-        self.curr_T_S = float(np.clip(DEFAULT_SUSPICIOUS_T + initial_offset, 0.25, 0.65))
-        self.curr_T_F = float(np.clip(DEFAULT_FAULTY_T + initial_offset, 0.05, 0.45))
+        self.curr_T_H = float(np.clip(DEFAULT_HEALTHY_T + initial_offset, 0.40, 0.95))
+        self.curr_T_S = float(np.clip(DEFAULT_SUSPICIOUS_T + initial_offset, 0.25, 0.75))
+        self.curr_T_F = float(np.clip(DEFAULT_FAULTY_T + initial_offset, 0.05, 0.55))
         if self.curr_T_S <= self.curr_T_F + 0.05:
             self.curr_T_S = self.curr_T_F + 0.05
         if self.curr_T_H <= self.curr_T_S + 0.05:
@@ -783,9 +783,9 @@ class DecenWatchEnvV4:
         delta_ts = np.clip(target_T_S - self.curr_T_S, -0.03, 0.03)
         delta_tf = np.clip(target_T_F - self.curr_T_F, -0.03, 0.03)
 
-        self.curr_T_H = float(np.clip(self.curr_T_H + delta_th, 0.40, 0.85))
-        self.curr_T_S = float(np.clip(self.curr_T_S + delta_ts, 0.25, 0.65))
-        self.curr_T_F = float(np.clip(self.curr_T_F + delta_tf, 0.05, 0.45))
+        self.curr_T_H = float(np.clip(self.curr_T_H + delta_th, 0.40, 0.95))
+        self.curr_T_S = float(np.clip(self.curr_T_S + delta_ts, 0.25, 0.75))
+        self.curr_T_F = float(np.clip(self.curr_T_F + delta_tf, 0.05, 0.55))
 
         # Enforce strict ordering T_F < T_S < T_H via minimum gap 0.05
         if self.curr_T_S <= self.curr_T_F + 0.05:
