@@ -5,7 +5,10 @@ param (
     [int]$Nodes = 20,
     [int]$EpochDuration = 15,
     [int]$DashboardPort = 8501,
-    [int]$RunSeconds = 0
+    [int]$RunSeconds = 0,
+    [string]$MaliciousNodes = "node_10",
+    [string]$MaliciousRole = "blatant",
+    [string]$FlakyNodes = "node_4"
 )
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
@@ -27,7 +30,14 @@ Write-Host "  Cluster Size   : $Nodes nodes (ports 8005-$((8005 + $Nodes - 1)))"
 Write-Host "  Epoch Duration : $EpochDuration seconds"
 Write-Host "  Dashboard Port : $DashboardPort"
 Write-Host "  ML Mode        : Shipped production pipeline (Candidate v3 in shadow)"
-Write-Host "  Attack Mode    : NONE (Manual honest baseline, no RL / auto-controllers)"
+if ($MaliciousNodes) {
+    Write-Host "  Attack Mode    : MALICIOUS INJECTION ($MaliciousNodes as $MaliciousRole)" -ForegroundColor Red
+} else {
+    Write-Host "  Attack Mode    : NONE (Honest baseline)"
+}
+if ($FlakyNodes) {
+    Write-Host "  Flaky Nodes    : FLAKY HONEST ($FlakyNodes with 15% dropout)" -ForegroundColor Yellow
+}
 Write-Host "==================================================================" -ForegroundColor Cyan
 
 # 1. Clean up any existing processes on cluster and dashboard ports
@@ -39,7 +49,7 @@ Get-CimInstance Win32_Process -Filter "Name = 'python.exe' AND CommandLine LIKE 
 }
 
 # 2. Check local Hardhat blockchain on port 8545
-$HardhatConn = Get-NetTCPConnection -LocalPort 8545 -ErrorAction SilentlyContinue
+$HardhatConn = Get-NetTCPConnection -LocalPort 8545 -State Listen -ErrorAction SilentlyContinue
 $HardhatProc = $null
 if (-not $HardhatConn) {
     Write-Host "`n[1/3] Starting Hardhat blockchain node on port 8545..." -ForegroundColor Green
@@ -69,6 +79,12 @@ if (-not $HardhatConn) {
 # 3. Launch 20 monitoring nodes via start_20_nodes.py
 Write-Host "`n[2/3] Starting $Nodes monitoring nodes..." -ForegroundColor Green
 $NodeArgs = "start_20_nodes.py --nodes $Nodes --role honest --epoch-duration $EpochDuration"
+if ($MaliciousNodes) {
+    $NodeArgs += " --malicious-nodes $MaliciousNodes --malicious-role $MaliciousRole"
+}
+if ($FlakyNodes) {
+    $NodeArgs += " --flaky-nodes $FlakyNodes"
+}
 $NodeProc = Start-Process -FilePath $Python -ArgumentList $NodeArgs -WorkingDirectory $RepoRoot -PassThru -WindowStyle Hidden
 
 # Wait for seed node (port 8005) to respond to health check
