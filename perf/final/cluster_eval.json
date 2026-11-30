@@ -5,13 +5,13 @@
       "seed": 301,
       "roles_file": "roles_seed301.json",
       "malicious_nodes_caught": "4/4",
-      "mean_catch_epoch": 5.25,
+      "mean_catch_epoch": 5.5,
       "honest_false_positive_epochs": 0,
       "tier_distribution": {
-        "0": 969,
+        "0": 970,
         "1": 8,
         "2": 6,
-        "3": 217
+        "3": 216
       },
       "pass": true
     },
@@ -22,10 +22,10 @@
       "mean_catch_epoch": 5.75,
       "honest_false_positive_epochs": 0,
       "tier_distribution": {
-        "0": 974,
-        "1": 5,
-        "2": 8,
-        "3": 213
+        "0": 971,
+        "1": 8,
+        "2": 7,
+        "3": 214
       },
       "pass": true
     },
@@ -33,12 +33,12 @@
       "seed": 303,
       "roles_file": "roles_seed303.json",
       "malicious_nodes_caught": "4/4",
-      "mean_catch_epoch": 7.0,
+      "mean_catch_epoch": 9.25,
       "honest_false_positive_epochs": 0,
       "tier_distribution": {
-        "0": 974,
-        "1": 40,
-        "2": 35,
+        "0": 978,
+        "1": 47,
+        "2": 24,
         "3": 151
       },
       "pass": true
