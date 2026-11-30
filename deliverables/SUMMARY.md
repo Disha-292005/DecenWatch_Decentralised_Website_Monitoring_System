@@ -49,6 +49,8 @@ Candidate v3 is active in non-disruptive shadow mode alongside the shipped produ
 
 ## 4. Empirical Evaluation of Five RL Decision Points
 
+A closed-loop RL controller on the v3 detector (10 seeds discrete, 10 continuous, plus a bandit, against reactive attackers) did not beat the best static configuration (reward difference: -1.6405, 95% bootstrap CI: [-2.1016, -1.1895] read from rl_v4/artifacts/evaluation_results.json; Discrete PPO mean 34.8119 vs Best Static 36.4524). Production setting: static alpha=0.20, offset +0.20. Note that "per-attack static" scored 34.8248, below best single static (36.4524), so it is not an upper reference. State that the RL reward was the simplified 4-term version (see rl_v4/DEVIATIONS.md).
+
 | Decision Point | RL Architecture Evaluated | Tuned Static / Heuristic Baseline | Finding & Result |
 | :--- | :--- | :--- | :--- |
 | **1. Reputation Controller** | PPO / DQN dynamic $(\alpha, T)$ tuning | Static grid ($\alpha=0.30, T_S=0.60$) & PID | **Tuned static matches RL**: Kept honest quarantine at 0.00% while RL exhibited training instability on noisy burst traffic. |
