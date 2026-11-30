@@ -648,8 +648,9 @@ def live_dashboard(ALL_NODES):
         st.info(
             "📌 **Key Finding:** A closed-loop Reinforcement Learning controller on the v3 detector "
             "(10 discrete seeds, 10 continuous seeds, and LinUCB bandit against reactive attackers) "
-            "did **not** beat the best static configuration. **Static alpha=0.20, offset=+0.20** "
-            "(and alpha=0.10, T_S=0.60) was superior. The production setting remains the validated static configuration."
+            "did **not** beat the best static configuration. **Static alpha=0.10, T_S=0.60, offset=+0.22** "
+            "(and rl_v4 reference static alpha=0.20, offset=+0.20) was superior. The production setting is "
+            "the static configuration prioritizing zero false quarantine (matching configs/operating_point.json)."
         )
 
         report_path = os.path.join(os.path.dirname(__file__), "..", "..", "perf", "final", "REPORT.md")

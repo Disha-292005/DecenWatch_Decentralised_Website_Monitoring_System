@@ -49,13 +49,13 @@
 
 | Decision Point | RL Architecture | Tuned Static / Heuristic Baseline | Outcome & Verdict |
 | :--- | :--- | :--- | :--- |
-| **1. Reputation Controller** | PPO / DQN policy | Static grid ($\alpha=0.30, T_S=0.60$) & PID | **Tuned Static Matches RL**: 0.00% honest false quarantine; RL suffered training instability. |
+| **1. Reputation Controller** | PPO / DQN policy | Static grid ($\alpha=0.10, T_S=0.60, \text{off}=+0.22$) | **Tuned Static Matches RL**: 0.00% honest false quarantine; RL suffered training instability. |
 | **2. Gossip Fanout** | Contextual Bandit ($k$) | Deterministic batching ($B=100, 1\text{ MB}$) | **Deterministic Beats RL**: $10\times$ request reduction ($3,800 \to 380$) with zero exploration loss. |
 | **3. Probing Scheduler** | RL target scheduler | Deterministic round-robin (5s interval) | **Deterministic Beats RL**: Guaranteed complete URL coverage without exploration blind spots. |
 | **4. Commit Timing** | RL / Bellman DP | Periodic epoch settlement | **Static Settlement Matches RL**: Matches optimal DP within 3.5% without dynamic policy risk. |
 | **5. Closed-Loop Attacker**| Adversarial RL | Domain heuristic generators | **Domain Modeling Beats RL**: Heuristics uncovered latency bias; RL produced high-churn noise. |
 
-*Takeaway*: Evaluated across five decision points, RL achieved no win over static baselines. A closed-loop RL controller on the v3 detector (10 seeds discrete, 10 continuous, plus a bandit, against reactive attackers) did not beat the best static configuration (reward difference: -1.6405, 95% bootstrap CI: [-2.1016, -1.1895] read from rl_v4/artifacts/evaluation_results.json; Discrete PPO mean 34.8119 vs Best Static 36.4524). Production setting: static alpha=0.20, offset +0.20. Note that "per-attack static" scored 34.8248, below best single static (36.4524), so it is not an upper reference. State that the RL reward was the simplified 4-term version (see rl_v4/DEVIATIONS.md). With 29/29 tests passing, all performance, security, and detection improvements came entirely from non-RL fixes and the supervised detector.
+*Takeaway*: Evaluated across five decision points, RL achieved no win over static baselines. A closed-loop RL controller on the v3 detector (10 seeds discrete, 10 continuous, plus a bandit, against reactive attackers) did not beat the best static configuration (reward difference: -1.6405, 95% bootstrap CI: [-2.1016, -1.1895] read from `rl_v4/artifacts/evaluation_results.json`; Discrete PPO mean 34.8119 vs Best Static 36.4524). While the RL reference static was $\alpha=0.20, \text{offset}=+0.20$, the subsequent static grid search on TRAIN+VAL selected **$\alpha=0.10, T_S=0.60, \text{offset}=+0.22$ ($T_H=0.82, T_F=0.42$)** as the production operating point (matching `configs/operating_point.json`). Safety was strictly prioritized over catch rate: zero non-malicious false quarantine on TRAIN+VAL (32.53% containment) vs 41.35% on HELDOUT. Note that "per-attack static" scored 34.8248, below best single static (36.4524), so it is not an upper reference. State that the RL reward was the simplified 4-term version (see `rl_v4/DEVIATIONS.md`). Candidate v4 was rejected due to worst honest node flag rate (see `models/candidate_v4/NOT_ADOPTED.md`). With 43/43 tests passing, all performance, security, and detection improvements came entirely from non-RL fixes and the supervised detector.
 
 ---
 
@@ -63,11 +63,11 @@
 **Robustness, Security, and Throughput Hardening on `perf-fixes`**
 
 - **$10\times$ Network Broadcast Reduction**: Implemented `/reports/batch`, cutting HTTP POST volume from 3,800 to 380 requests/epoch ($N=20, W=10$).
-- **Strict Receiver DoS Defense**: Streaming body byte-counter aborts payloads $>1\text{ MB}$ with HTTP 413 even without `Content-Length`; malformed JSON rejected with HTTP 400.
+- **Strict Receiver DoS Defense & Payload Limits**: Streaming body byte-counter aborts HTTP payloads $>1\text{ MB}$ with HTTP 413 even without `Content-Length`; malformed JSON rejected with HTTP 400. In-memory engine processes individual bloated reports $>64\text{ KB}$ without crashing.
 - **Fail-Safe Peer Fallback**: Cached 404 responses per peer with a 10-minute TTL to prevent request flooding, adding per-request timeouts (2.0s) and continuation logic.
 - **Deduplication Table Poisoning Fix**: Dedup key addition to `seen_reports` strictly gated behind cryptographic Ed25519 signature verification.
 - **Epoch-Freeze Neutralization**: Current epoch derived purely from wall clock (`int(time.time() // epoch_duration)`); stale epochs and future freeze attacks are rejected without advancing `current_epoch` or pruning `seen_reports`, keeping honest telemetry accepted.
-- **Full Verification**: 29/29 repository unit and integration tests passing.
+- **Full Verification**: 43/43 repository unit and integration tests passing.
 
 ---
 
@@ -79,12 +79,16 @@
   - *Peer-relative latency*: divided by peer consensus median per URL.
   - Preserved non-latency signals: reachability failure rate, majority agreement, and flip frequency.
 - **Cryptographic Hash Verification**: SHA-256 of `model_v3.joblib` + `calibrator_v3.joblib` attested in report metadata; warnings logged on peer mismatch without consensus disruption.
-- **Runtime Latency & Cutover Speedup**: Shadow mode adds ~17 ms overhead per round (measured at +17.3 ms in Workload W1 [SRC: `perf/results/w1_results.json`] and +22.2 ms p50 in 30-round consensus benchmark [SRC: `deliverables/benchmark_raw.json`, `deliverables/benchmarks.md`]); post-cutover speedup ($1.23\times$, 148.7 ms to 121.5 ms p50 at $N=20$ in Workload W1 / Fig 8) applies only after legacy pipeline deprecation.
-- **Seeded Simulation Cluster Results (60 Epochs, 20 Nodes, Seeded Demo)** [SRC: `deliverables/demo_output.txt`]:
+- **Runtime Latency by Benchmark Source**:
+  - *End-to-End Consensus Round Benchmark* [SRC: `deliverables/benchmarks.md`, Workload W1]: Measured at **+17.3 ms to +22.2 ms p50** overhead across full HTTP mesh networking and disk state persistence.
+  - *Engine Micro-Benchmark* [SRC: `perf/final/REPORT.md`]: Measured at **+4.52 ms p50** engine overhead at $N=20$.
+  - Post-cutover speedup ($1.23\times$, 148.7 ms to 121.5 ms p50 at $N=20$ in Workload W1 / Fig 8) applies only after legacy pipeline deprecation.
+- **Simulation Cluster Results (60 Epochs, 20 Nodes, Seeded Demo - Simulation Only)** [SRC: `deliverables/demo_output.txt`]:
   - *Honest Safety (11 nodes)*: **0.00%** false quarantine rate; Cand v3 mean score 0.9931; worst single honest node flag rate dropped from 100% in v2 to **1.67%** (`node_2`, 1/60 epochs).
   - *Flaky Node Safety (3 nodes)*: **0.00%** false quarantine rate; Cand v3 mean score 0.9401 (never quarantined).
   - *Byzantine Containment*: Blatant quarantined at Epoch 3 (96.67%, score 0.0274), Flapping at Epoch 4 (95.00%, score 0.0349), Collusion pair at Epoch 5 (93.33%, score 0.0564), Periodic On-Off at Epoch 6 (91.67%, score 0.0899).
   - *Known Boundary*: Subtle drift escaped single-stage containment (0.00% quarantine, score 0.9746) due to uniform latency inflation without reachability flipping.
+  - *Simulation Disclaimer*: The clean results ("4/4 caught, 0 false quarantine") reflect synthetic simulation runs; testnet deployments under real internet jitter will display wider variance.
 
 ---
 
@@ -93,6 +97,14 @@
 
 - **Simulator-to-Real Gap**:
   - Detection results were validated in discrete-event cluster environments; live multi-region deployment across real cloud providers is required to evaluate organic wide-area internet latency tails.
+- **Subtle Drift Boundary**:
+  - In the 60-epoch demo, subtle drift escaped single-stage containment (0.00% quarantine, Cand v3 mean 0.9746) [SRC: `deliverables/demo_output.txt`]. Subtle latency inflation without reachability flipping evades single-stage containment; catching subtle drift requires a second-stage 20-epoch accumulated peer-relative rule.
+- **Soak Test Scope**:
+  - 300 epochs at 5 s interval (`25 minutes` total duration, `20` nodes) confirmed no crashes occurred, with measured steady memory growth of **29.57 KB/epoch** (8.66 MB total growth); does not prove asymptotic boundedness over multi-day continuous runs.
+- **Candidate v4 Rejection**:
+  - As documented in `models/candidate_v4/NOT_ADOPTED.md`, Candidate v4 was rejected because its worst honest node flag rate degraded to 28.33% (vs v3's 13.33%), failing non-negotiable safety criteria.
+- **Smart Contract Multi-Epoch Boundary**:
+  - Blockchain commit batching across multiple epochs was not shipped because `DecenWatch.sol` enforces sequential increment checks (`epoch == lastEpoch + 1`), which requires a contract upgrade.
 - **Subtle Drift Boundary**:
   - In the 60-epoch demo, subtle drift escaped single-stage containment (0.00% quarantine, Cand v3 mean 0.9746) [SRC: `deliverables/demo_output.txt`]. Subtle latency inflation without reachability flipping evades single-stage containment; catching subtle drift requires a second-stage 20-epoch accumulated peer-relative rule.
 - **Smart Contract Multi-Epoch Boundary**:
