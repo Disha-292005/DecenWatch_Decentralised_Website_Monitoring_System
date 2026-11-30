@@ -127,7 +127,9 @@ class EnhancedMLConsensusEngine:
         self.candidate_model_hash = ""
         self.shadow_candidate_scores = {}
         self.shadow_ewma_reputations = {}
+        self.shadow_history = defaultdict(list)  # node_id -> list of last 60 epoch shadow records
         self.candidate_v3_extractor = None
+        self.act_on_candidate = os.getenv("DECENWATCH_ACT_ON_CANDIDATE", "false").lower() in ("true", "1")
         
         # Feature columns
         self.rf_feature_cols = []
@@ -1343,14 +1345,32 @@ class EnhancedMLConsensusEngine:
             self.reputation[sender_id] = smoothed_rep
             self.reputation_history[sender_id].append(smoothed_rep)
             
-            # Apply mitigation with node_id parameter to enable graph-trust based demotion
-            mitigation = self.apply_mitigation_policy(smoothed_rep, sender_id)
+            # Apply mitigation: if DECENWATCH_ACT_ON_CANDIDATE is true (tests only), use candidate; otherwise shipped pipeline
+            act_on_cand = bool(getattr(self, "act_on_candidate", False) or os.getenv("DECENWATCH_ACT_ON_CANDIDATE", "false").lower() in ("true", "1"))
+            if act_on_cand and self.candidate_loaded and sender_id in self.shadow_ewma_reputations:
+                cand_ewma = self.shadow_ewma_reputations[sender_id]
+                mitigation = self.apply_mitigation_policy(cand_ewma, sender_id)
+            else:
+                mitigation = self.apply_mitigation_policy(smoothed_rep, sender_id)
             self.mitigation_actions[sender_id] = mitigation
+            
+            # Record shadow history (last 60 epochs per node)
+            _cand_info = cand_scores_by_node.get(sender_id, {})
+            hist_entry = {
+                "epoch_id": epoch_id,
+                "shipped_score": float(reputation),
+                "shipped_ewma": float(smoothed_rep),
+                "shadow_candidate_score": float(_cand_info.get("score", float("nan"))),
+                "shadow_ewma": float(_cand_info.get("shadow_ewma", float("nan"))),
+                "hypothetical_tier": _cand_info.get("hypothetical_tier", mitigation.shard),
+            }
+            self.shadow_history[sender_id].append(hist_entry)
+            if len(self.shadow_history[sender_id]) > 60:
+                self.shadow_history[sender_id] = self.shadow_history[sender_id][-60:]
             
             # Per-node fusion inputs + final score (evidence trail for the
             # rf_prob_honest / iso_norm -> reputation -> tier pipeline)
             _sc = self.last_batch_scores.get(sender_id, {})
-            _cand_info = cand_scores_by_node.get(sender_id, {})
             logger.info(
                 "ML_SCORES epoch=%s node=%s rf_prob_honest=%.4f iso_norm=%.4f "
                 "graph_anomaly=%.4f raw_rep=%.4f ewma_rep=%.4f tier=%s action=%s",
