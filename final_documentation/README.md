@@ -5,9 +5,10 @@ This directory contains the canonical documentation and verified result graphs f
 ## Directory Structure
 
 - [`MASTER_PROJECT_DOCUMENTATION.md`](./MASTER_PROJECT_DOCUMENTATION.md): Comprehensive end-to-end technical report covering the complete architecture from scratch (P2P networking, streaming batch ingestion, Ed25519 signing, EVM smart contracts, shipped stacked ML ensemble) through Candidate v3 scale-invariant shadow detection, Candidate v4 rejection, static operating point selection, and the exhaustive Reinforcement Learning (RL) investigation across 5 decision points.
-- [`graphs/`](./graphs/): Directory containing all 26 high-resolution result figures, ROC curves, calibration plots, latency scaling profiles, security audit matrices, and RL comparison plots referenced throughout the documentation.
+- [`CONFERENCE_PAPER_RESULTS_AND_CONTEXT.md`](./CONFERENCE_PAPER_RESULTS_AND_CONTEXT.md): Conference-paper-ready synthesis featuring the Top 6 empirical results, Top 6 publication graphs, full paper context, and Tables I–VI ready for manuscript inclusion.
+- [`graphs/`](./graphs/): Directory containing all 27 high-resolution result figures, ROC curves, calibration plots, latency scaling profiles, security audit matrices, and RL comparison plots referenced throughout the documentation.
 
-## Key Technical Findings
+## Key Technical Findingsc 
 
 1. **Production Operating Point**: Static $\alpha = 0.10, T_S = 0.60, \text{offset} = +0.22 \implies T_H = 0.82, T_F = 0.42$. Safety-first optimization achieved **0.0000% false quarantine** on TRAIN+VAL (32.53% containment) and **41.35% containment** with **0.0008% honest false quarantine** on HELDOUT (`configs/operating_point.json`).
 2. **Reinforcement Learning Outcome**: A closed-loop RL controller on the Candidate v3 detector (evaluated across 10 discrete seeds, 10 continuous seeds, and LinUCB contextual bandits against strategic reactive attackers) did **not** beat the best static baseline (PPO Discrete mean `34.8119` vs Best Static `36.4524`; reward difference `-1.6405`, 95% CI `[-2.1016, -1.1895]`). Static configuration was adopted for production stability.
