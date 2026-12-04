@@ -47,5 +47,50 @@ class TestF01FlakyMaliciousCount(unittest.TestCase):
         self.assertEqual(len(mal_nodes), 0)
 
 
+class TestF02OperatingPointFlag(unittest.TestCase):
+    def test_operating_point_flag_off_parity_and_on_override(self):
+        from node_service.src.ml_consensus_engine import EnhancedMLConsensusEngine
+
+        reports = [
+            {
+                "node_id": f"node_{i}",
+                "node_address": f"node_{i}",
+                "url": "https://example.com",
+                "status": "success",
+                "http_status": 200,
+                "response_ms": 50.0 + i,
+                "response_time_ms": 50.0 + i,
+                "ssl_valid": True,
+                "is_reachable": True,
+                "epoch_id": 1,
+                "timestamp": 60.0,
+            }
+            for i in range(5)
+        ]
+
+        with patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("DECENWATCH_USE_OPERATING_POINT", None)
+            eng_default = EnhancedMLConsensusEngine("test_op_default")
+            self.assertAlmostEqual(eng_default.alpha, 0.30)
+            self.assertAlmostEqual(eng_default.HEALTHY_T, 0.60)
+            self.assertAlmostEqual(eng_default.SUSPICIOUS_T, 0.38)
+            self.assertAlmostEqual(eng_default.FAULTY_T, 0.20)
+            res_default = eng_default.process_epoch_consensus(1, reports)
+
+        with patch.dict(os.environ, {"DECENWATCH_USE_OPERATING_POINT": "false"}, clear=False):
+            eng_off = EnhancedMLConsensusEngine("test_op_off")
+            res_off = eng_off.process_epoch_consensus(1, reports)
+
+        self.assertEqual(res_default["reputations"], res_off["reputations"])
+        self.assertEqual(res_default["mitigation_actions"], res_off["mitigation_actions"])
+
+        with patch.dict(os.environ, {"DECENWATCH_USE_OPERATING_POINT": "true"}, clear=False):
+            eng_on = EnhancedMLConsensusEngine("test_op_on")
+            self.assertAlmostEqual(eng_on.alpha, 0.10)
+            self.assertAlmostEqual(eng_on.HEALTHY_T, 0.82)
+            self.assertAlmostEqual(eng_on.SUSPICIOUS_T, 0.60)
+            self.assertAlmostEqual(eng_on.FAULTY_T, 0.42)
+
+
 if __name__ == "__main__":
     unittest.main()

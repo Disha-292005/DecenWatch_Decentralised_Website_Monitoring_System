@@ -164,6 +164,24 @@ class EnhancedMLConsensusEngine:
         self.HEALTHY_T = 0.60      # PRIMARY  : trust >= 0.60
         self.SUSPICIOUS_T = 0.38   # MONITORING: 0.38 <= trust < 0.60
         self.FAULTY_T = 0.20       # QUARANTINE: 0.20 <= trust < 0.38
+
+        # Optional operating point override (off by default; preserves exact shipped behavior)
+        if os.getenv("DECENWATCH_USE_OPERATING_POINT", "false").lower() in ("true", "1"):
+            op_path = os.path.abspath(
+                os.path.join(os.path.dirname(__file__), "..", "..", "configs", "operating_point.json")
+            )
+            if os.path.isfile(op_path):
+                with open(op_path, "r", encoding="utf-8") as _f:
+                    _sel = json.load(_f).get("selected_configuration", {})
+                if _sel:
+                    self.alpha = float(_sel.get("alpha", self.alpha))
+                    self.HEALTHY_T = float(_sel.get("T_H", self.HEALTHY_T))
+                    self.SUSPICIOUS_T = float(_sel.get("T_S", self.SUSPICIOUS_T))
+                    self.FAULTY_T = float(_sel.get("T_F", self.FAULTY_T))
+                    logger.info(
+                        "Loaded operating_point.json (alpha=%.2f, T_H=%.2f, T_S=%.2f, T_F=%.2f)",
+                        self.alpha, self.HEALTHY_T, self.SUSPICIOUS_T, self.FAULTY_T,
+                    )
         
         # Consensus tracking
         self.consensus_votes = defaultdict(list)  # epoch_id -> [votes]
