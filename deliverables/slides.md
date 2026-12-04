@@ -49,11 +49,12 @@
 
 | Decision Point | RL Architecture | Tuned Static / Heuristic Baseline | Outcome & Verdict |
 | :--- | :--- | :--- | :--- |
-| **1. Reputation Controller** | PPO / DQN policy | Static grid ($\alpha=0.10, T_S=0.60, \text{off}=+0.22$) | **Tuned Static Matches RL**: 0.00% honest false quarantine; RL suffered training instability. |
-| **2. Gossip Fanout** | Contextual Bandit ($k$) | Deterministic batching ($B=100, 1\text{ MB}$) | **Deterministic Beats RL**: $10\times$ request reduction ($3,800 \to 380$) with zero exploration loss. |
-| **3. Probing Scheduler** | RL target scheduler | Deterministic round-robin (5s interval) | **Deterministic Beats RL**: Guaranteed complete URL coverage without exploration blind spots. |
-| **4. Commit Timing** | RL / Bellman DP | Periodic epoch settlement | **Static Settlement Matches RL**: Matches optimal DP within 3.5% without dynamic policy risk. |
-| **5. Closed-Loop Attacker**| Adversarial RL | Domain heuristic generators | **Domain Modeling Beats RL**: Heuristics uncovered latency bias; RL produced high-churn noise. |
+| **1. Reputation Controller (`rl_v4`)** | PPO / LinUCB | Static grid (`alpha=0.20, off=+0.20` in `rl_v4`; `0.10, 0.60, +0.22` prod) | **NO-GO**: Best Static (`36.4524`) beats PPO Discrete (`34.8119`, diff `-1.6405`, 95% CI `[-2.1016, -1.1895]`). |
+| **2. Gossip Fanout (`rl_gossip`)** | Evaluated only against baselines | Non-RL HTTP batching (`/reports/batch`) | **NON-RL GAIN**: `-98.0%` req/rep (`1.000` → `0.020` at `B=50`, `w2_results.json`); `3,800` → `380` POSTs/epoch (`w3_results.json`). |
+| **3. Adaptive Probing (`rl_probe_v2`)** | PPO / LinUCB (corrected 4-term reward) | AIMD (`-31.2629`) / Uniform (`-33.1806`) | **NO-GO**: AIMD beat PPO (`-33.2217`) and LinUCB (`-33.6647`); `0/10` seeds beat AIMD, `10/10` PPO collapsed. |
+| **4. Commit Timing (`perf/commit_sim`)** | Evaluated only against baselines | Periodic epoch settlement | **Evaluated vs Baselines Only**: No RL trained (no serialized JSON result). |
+| **5. Early-Exit Gating (`w4_results.json`)** | Evaluated only against baselines | Full static ensemble | **NO RL ADVANTAGE**: Candidate inference is `211.9 µs` (`0.21 ms`) per 20-node batch (`perf/results/w4_results.json`). |
+| **6. Closed-Loop Reactive Attacker (`rl_v4`)**| Reactive attacker in `rl_v4` | `best_static` vs `ppo_discrete` | **NO-GO**: `0.0%` containment for both `best_static` (`-0.2727` reward) and `ppo_discrete` (`-0.1807` reward). |
 
 *Takeaway*: Evaluated across five decision points, RL achieved no win over static baselines. A closed-loop RL controller on the v3 detector (10 seeds discrete, 10 continuous, plus a bandit, against reactive attackers) did not beat the best static configuration (reward difference: -1.6405, 95% bootstrap CI: [-2.1016, -1.1895] read from `rl_v4/artifacts/evaluation_results.json`; Discrete PPO mean 34.8119 vs Best Static 36.4524). While the RL reference static was $\alpha=0.20, \text{offset}=+0.20$, the subsequent static grid search on TRAIN+VAL selected **$\alpha=0.10, T_S=0.60, \text{offset}=+0.22$ ($T_H=0.82, T_F=0.42$)** as the production operating point (matching `configs/operating_point.json`). Safety was strictly prioritized over catch rate: zero non-malicious false quarantine on TRAIN+VAL (32.53% containment) vs 41.35% on HELDOUT. Note that "per-attack static" scored 34.8248, below best single static (36.4524), so it is not an upper reference. State that the RL reward was the simplified 4-term version (see `rl_v4/DEVIATIONS.md`). Candidate v4 was rejected due to worst honest node flag rate (see `models/candidate_v4/NOT_ADOPTED.md`). With 43/43 tests passing, all performance, security, and detection improvements came entirely from non-RL fixes and the supervised detector.
 
@@ -109,6 +110,22 @@
   - In the 60-epoch demo, subtle drift escaped single-stage containment (0.00% quarantine, Cand v3 mean 0.9746) [SRC: `deliverables/demo_output.txt`]. Subtle latency inflation without reachability flipping evades single-stage containment; catching subtle drift requires a second-stage 20-epoch accumulated peer-relative rule.
 - **Smart Contract Multi-Epoch Boundary**:
   - Blockchain commit batching across multiple epochs was not shipped because `DecenWatch.sol` enforces sequential increment checks (`epoch == lastEpoch + 1`), which requires a contract upgrade.
+
+---
+
+### Slide 9: RL Evaluation Outcome
+**Preregistered Gates Across Six Decision Points**
+
+- **Trained vs Baseline-Only**:
+  - *Trained with RL*: **Reputation Controller** (`rl_v4`) and **Adaptive Probing** (`rl_probe_v2`).
+  - *Evaluated only against baselines (no RL trained)*: **Closed-loop reactive attacker** (`rl_v4`), **Gossip fanout** (`rl_gossip` + `w2_results.json`/`w3_results.json`), **Commit timing** (`perf/commit_sim.py`), and **Early-exit gating** (`perf/results/w4_results.json`).
+- **Reputation Controller (`rl_v4/artifacts/evaluation_results.json`)**:
+  - PPO Discrete reward `34.8119` vs Best Static `36.4524` (diff `-1.6405`, 95% CI `[-2.1016, -1.1895]`); `1/10` seeds beat static, `8/10` collapsed.
+- **Adaptive Probing (`rl_probe_v2/artifacts/evaluation_results.json`)**:
+  - HELDOUT: AIMD `-31.2629` vs PPO `-33.2217` (delta `-1.9588` `[-2.1906, -1.7466]`) vs LinUCB `-33.6647` (delta `-2.4018` `[-2.6179, -2.1731]`); `0/10` seeds beat AIMD; `10/10` PPO collapsed.
+  - *Caveat*: Small training budget (`36` episodes/seed PPO, `24` episodes/seed LinUCB).
+- **Conclusion**: No RL policy beat the best tuned static or heuristic baseline; none is deployed. Improvements come from the supervised v3 detector (shadow mode), the static operating point in `configs/operating_point.json`, and non-RL fixes (batching, dedup, wall-clock epoch — with signature verification happening before the dedup key is stored).
+- **Future Work**: Non-RL AIMD-style adaptive probing beat uniform probing on VAL (`-15.2885` vs `-17.9841`, gap `2.6957` `[2.5032, 2.8894]`; `rl_probe_v2/artifacts/gate_results.json`); longer RL training for probing.
 
 ---
 
