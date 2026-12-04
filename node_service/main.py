@@ -549,6 +549,15 @@ async def heartbeat_loop():
             logger.error(f"Error in heartbeat loop: {e}")
             await asyncio.sleep(60)
 
+def prune_peer_reports(reports: list, em=None) -> list:
+    """Prune peer_reports to retain only current and previous epoch using em.get_current_epoch()."""
+    if em is not None:
+        current_epoch_id = em.get_current_epoch()
+    else:
+        current_epoch_id = int(__import__('time').time() // 60)
+    return [r for r in reports if r.get("epoch_id", 0) >= current_epoch_id - 1]
+
+
 async def cleanup_loop():
     """Periodic cleanup of old data"""
     while True:
@@ -558,9 +567,7 @@ async def cleanup_loop():
             
             # Prune peer_reports - keep only current + previous epoch
             global peer_reports
-            current_epoch_id = int(__import__('time').time() // 5)
-            peer_reports = [r for r in peer_reports
-                          if r.get("epoch_id", 0) >= current_epoch_id - 1]
+            peer_reports = prune_peer_reports(peer_reports, epoch_manager)
             logger.debug(f"Pruned peer_reports to {len(peer_reports)} entries")
 
             # Sweep the pending_reports buffer: expire entries older than the
