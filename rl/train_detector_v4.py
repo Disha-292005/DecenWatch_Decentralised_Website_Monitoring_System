@@ -302,7 +302,7 @@ def generate_wide_latency_scenario_v4(
             }
     else:
         n_mal = max(1, int(round(spec.N * spec.malicious_ratio))) if spec.malicious_ratio > 0 else 0
-        if spec.attack_type == "honest_only":
+        if spec.attack_type in ("honest_only", "flaky"):
             n_mal = 0
         n_flaky = max(0, int(round(spec.N * spec.flaky_ratio))) if spec.flaky_ratio > 0 else 0
         n_honest = max(0, spec.N - n_mal - n_flaky)

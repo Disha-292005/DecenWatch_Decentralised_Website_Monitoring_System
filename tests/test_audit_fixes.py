@@ -33,5 +33,19 @@ class TestF04EpochPrune(unittest.TestCase):
         self.assertEqual(kept_epochs, [cur_ep - 1, cur_ep])
 
 
+class TestF01FlakyMaliciousCount(unittest.TestCase):
+    def test_flaky_wide_latency_has_zero_malicious(self):
+        from rl.attacks_v2 import ScenarioSpec
+        from rl.eval_detector_v3 import generate_wide_latency_scenario
+
+        spec = ScenarioSpec(
+            N=20, epochs=5, malicious_ratio=0.20, flaky_ratio=0.15,
+            attack_type="flaky", seed=2000
+        )
+        _, labels = generate_wide_latency_scenario(spec, 20.0, 200.0)
+        mal_nodes = [nid for nid, lb in labels.items() if lb["is_malicious"]]
+        self.assertEqual(len(mal_nodes), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
