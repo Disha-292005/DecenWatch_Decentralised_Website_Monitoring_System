@@ -101,3 +101,23 @@ dist/
 # STREAMLIT SECRETS
 # ============================================================
 .streamlit/secrets.toml
+
+
+# ============================================================
+# ADDITIONAL GENERATED ARTIFACTS, KEYS, CHECKPOINTS & DRAFTS
+# ============================================================
+*.zip
+*.pem
+*.key
+
+rl/artifacts*/
+rl_v4/artifacts/checkpoints/
+rl_v4/artifacts/bandit/
+
+*.docx
+results/*.docx
+final_documentation*.zip
+scratch_*.py
+hits.txt
+find_prompts.py
+deliverables/*scratch*
