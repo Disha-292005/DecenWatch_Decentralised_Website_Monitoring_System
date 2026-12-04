@@ -20,12 +20,12 @@ All measured throughput, request-reduction, and receiver-hardening gains come fr
 Candidate v3 is deployed in **non-disruptive shadow mode** (`DECENWATCH_ACT_ON_CANDIDATE=false` by default) alongside the shipped pipeline:
 
 - **Architecture & Telemetry**: `GradientBoostingClassifier` + `PlattCalibrator` over **12 scale-invariant features** (`DetectorFeatureExtractorV3`), normalizing latency by each node's per-URL rolling median and peer consensus median, with SHA-256 model hash attestation (`9757ec17...`) and an independent shadow EWMA.
-- **Shadow Latency Overhead (One Source per Scope)**:
-  - *In-Process Engine Micro-Benchmark ($N=20$)*: **+4.52 ms p50** (`60.17 ms` shipped vs `64.70 ms` shadow; `perf/final/latency_throughput.json`).
-  - *End-to-End Consensus Round ($N=20, W=10$)*: **+22.15 ms p50** (`150.07 ms` shipped vs `172.23 ms` shadow; `deliverables/benchmark_raw.json`).
+- **Shadow Latency Overhead**:
+  - *in-process micro-benchmark (+4.52 ms)* at $N=20$ (`60.17 ms` shipped vs `64.70 ms` shadow; `perf/final/latency_throughput.json`).
+  - *end-to-end round (+22.15 ms)* at $N=20, W=10$ (`150.07 ms` shipped vs `172.23 ms` shadow; `deliverables/benchmark_raw.json`).
 - **Recomputed HELDOUT Detection Metrics (Synthetic `ExtendedAttackReportGeneratorV2`, Wide Latency $U(20, 200)\text{ ms}$)**:
-  - Pooled across 20 HELDOUT seeds (`2000–2019`, `audit/audit_data.json`): `ROC-AUC = 0.9922`, `PR-AUC = 0.9806`, `Brier = 0.0098`, `ECE = 0.0025`; at `T_S = 0.60`, `Precision = 0.9737`, `Recall = 0.9384`, `F1 = 0.9557`.
-  - Per-attack epoch-level metrics at `T_S = 0.60` (40 HELDOUT seeds `2000–2039`, seed-grouped bootstrap CIs from `audit/v3_metrics_after_f01.json`; `PR-AUC` from 20-seed `audit/audit_data.json`):
+  - **pooled, 20 seeds** (`2000–2019`, `audit/audit_data.json`): `ROC-AUC = 0.9922`, `PR-AUC = 0.9806`, `Brier = 0.0098`, `ECE = 0.0025`; at `T_S = 0.60`, `Precision = 0.9737`, `Recall = 0.9384`, `F1 = 0.9557`.
+  - **per attack, 40 seeds** at `T_S = 0.60` (`2000–2039`, seed-grouped bootstrap CIs from `audit/v3_metrics_after_f01.json`; `PR-AUC` from pooled, 20 seeds in `audit/audit_data.json`): subtle-drift recall is `0.605` (`0.6050`, 95% CI `[0.5509, 0.6545]`) at `T_S = 0.60`.
 
 | Attack Type | ROC-AUC (40-seed) | PR-AUC (20-seed) | Precision @ 0.60 | Recall @ 0.60 | F1 @ 0.60 |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -48,10 +48,10 @@ Candidate v3 is deployed in **non-disruptive shadow mode** (`DECENWATCH_ACT_ON_C
 
 Grid search on `TRAIN+VAL` (`perf/results/operating_point_grid_results.json`) prioritized zero false quarantine of honest/flaky nodes over raw containment:
 
-- **Selected Configuration**: **`alpha = 0.10, T_S = 0.60, offset = +0.22`** (`T_H = 0.82, T_F = 0.42`), stored in `configs/operating_point.json`.
+- **Selected Configuration**: **`alpha = 0.10, T_S = 0.60, offset = +0.22`** (`T_H = 0.82, T_F = 0.42`), stored in `configs/operating_point.json` (**evaluated; active only when `DECENWATCH_USE_OPERATING_POINT=true`**).
 - **TRAIN+VAL Metrics**: `0.0000%` honest FQ, `0.0000%` flaky FQ, `32.53%` (`0.3253`) containment (`configs/operating_point.json`).
 - **HELDOUT Metrics (200 scenarios)**: `0.0008%` (`7.58e-6`, 95% CI `[0.0, 2.27e-5]`) honest FQ, `0.0000%` flaky FQ, and **`41.35%`** (`0.4135`, 95% CI `[0.3557, 0.4701]`) pooled containment vs `38.22%` (`0.3822`) for the default baseline (`alpha=0.30, T_S=0.38`).
-- **Runtime Note (`F-02`)**: `node_service/src/ml_consensus_engine.py` retains shipped defaults (`alpha=0.30, T_H=0.60, T_S=0.38, T_F=0.20`) unless `DECENWATCH_USE_OPERATING_POINT=true` is explicitly enabled.
+- **Runtime Note (`F-02`)**: `configs/operating_point.json` is evaluated; active only when `DECENWATCH_USE_OPERATING_POINT=true` (`node_service/src/ml_consensus_engine.py` retains shipped defaults `alpha=0.30, T_H=0.60, T_S=0.38, T_F=0.20` when unset/false).
 
 ---
 
@@ -76,7 +76,7 @@ Grid search on `TRAIN+VAL` (`perf/results/operating_point_grid_results.json`) pr
 ## 6. Key Limitations
 
 Audit `HIGH` findings (full register and fix status in `deliverables/LIMITATIONS.md`):
-- **`F-02` (Runtime Config Divergence)**: `node_service/` defaults do not load `configs/operating_point.json` unless `DECENWATCH_USE_OPERATING_POINT=true` is set.
+- **`F-02` (Runtime Config Divergence)**: `configs/operating_point.json` is evaluated; active only when `DECENWATCH_USE_OPERATING_POINT=true` (shipped defaults remain `alpha=0.30, T_S=0.38`).
 - **`F-03` (Shard-Epoch ID Collision at $N \ge 50$)**: `epoch_id * 10 + my_shard_id` in `epoch_manager.py:1130` collides at $\ge 10$ shards; multi-epoch contract batching is also off.
 - **`F-05` (Synthetic Generator Monoculture)**: Candidate v3 was trained (`14+6` seeds) and evaluated strictly on `ExtendedAttackReportGeneratorV2` without live internet telemetry.
 - **`F-01`, `F-04`, `F-06`**: Mitigated on `main` / `docs-final-v2` (flaky label guard in wide-latency scenarios, wall-clock epoch divisor in `main.py`, and audited doc wording).

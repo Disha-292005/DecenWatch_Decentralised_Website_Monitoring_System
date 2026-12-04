@@ -31,12 +31,12 @@
 **Architecture, Latency Overhead & Recomputed HELDOUT Metrics**
 
 - **Scale-Invariant Shadow Pipeline**: `GradientBoostingClassifier` + `PlattCalibrator` over 12 relative features (`DetectorFeatureExtractorV3`), SHA-256 hash attestation (`9757ec17...`), and independent shadow EWMA (`DECENWATCH_ACT_ON_CANDIDATE=false`).
-- **Measured Shadow Overhead (One Source per Scope)**:
-  - *In-Process Micro-Benchmark ($N=20$)*: **+4.52 ms p50** (`60.17 ms` vs `64.70 ms`; `perf/final/latency_throughput.json`).
-  - *E2E Consensus Round ($N=20, W=10$)*: **+22.15 ms p50** (`150.07 ms` vs `172.23 ms`; `deliverables/benchmark_raw.json`).
+- **Measured Shadow Overhead**:
+  - *in-process micro-benchmark (+4.52 ms)* at $N=20$ (`60.17 ms` vs `64.70 ms`; `perf/final/latency_throughput.json`).
+  - *end-to-end round (+22.15 ms)* at $N=20, W=10$ (`150.07 ms` vs `172.23 ms`; `deliverables/benchmark_raw.json`).
 - **Recomputed HELDOUT Metrics (Synthetic `ExtendedAttackReportGeneratorV2`, `T_S = 0.60`)**:
-  - Pooled (20 seeds, `audit/audit_data.json`): `ROC-AUC = 0.9922`, `PR-AUC = 0.9806`, `Precision = 0.9737`, `Recall = 0.9384`, `F1 = 0.9557`.
-  - Per-attack (40 seeds, `audit/v3_metrics_after_f01.json`; `PR-AUC` 20 seeds, `audit/audit_data.json`):
+  - **pooled, 20 seeds** (`audit/audit_data.json`): `ROC-AUC = 0.9922`, `PR-AUC = 0.9806`, `Precision = 0.9737`, `Recall = 0.9384`, `F1 = 0.9557`.
+  - **per attack, 40 seeds** (`audit/v3_metrics_after_f01.json`; `PR-AUC` from pooled, 20 seeds in `audit/audit_data.json`); subtle-drift recall is `0.605` (`0.6050`) at `T_S = 0.60`:
 
 | Attack | ROC-AUC (40-seed) | PR-AUC (20-seed) | Precision @ 0.60 | Recall @ 0.60 | F1 @ 0.60 |
 | :--- | :---: | :---: | :---: | :---: | :---: |
@@ -54,7 +54,7 @@
 ### Slide 4: Chosen Static Operating Point & Verification
 **Safety-First Thresholds & Multi-Layer Test Evidence**
 
-- **Operating Point (`configs/operating_point.json`)**: `alpha = 0.10, T_S = 0.60, offset = +0.22` (`T_H = 0.82, T_F = 0.42`), chosen on `TRAIN+VAL` (`0.0000%` honest/flaky FQ, `32.53%` containment) and achieving **`0.0008%`** (`7.58e-6`) honest FQ, `0.0%` flaky FQ, and **`41.35%`** pooled containment on 200 HELDOUT scenarios (`configs/operating_point.json`).
+- **Operating Point (`configs/operating_point.json`)**: `alpha = 0.10, T_S = 0.60, offset = +0.22` (`T_H = 0.82, T_F = 0.42`) (**evaluated; active only when `DECENWATCH_USE_OPERATING_POINT=true`**), chosen on `TRAIN+VAL` (`0.0000%` honest/flaky FQ, `32.53%` containment) and achieving **`0.0008%`** (`7.58e-6`) honest FQ, `0.0%` flaky FQ, and **`41.35%`** pooled containment on 200 HELDOUT scenarios (`configs/operating_point.json`).
 - **Unit & Integration Tests**: `47/47` tests passing (`python -m unittest discover -s tests -p "test_*.py"`), including `9/9` shadow parity/causality tests.
 - **Replay Fidelity**: `0.0` max EWMA diff (`< 1e-9`) and `1.0` tier accuracy across 5 scenarios × 600 checks (`perf/final/replay_fidelity.json`).
 - **Cluster & Security Checks**: `4/4` attackers caught with `0` honest FP epochs across simulated localhost seeds `301–303` (`perf/final/cluster_eval.json`); `6/6` security regression checks passed (`perf/final/security_regressions.json`).
@@ -73,7 +73,7 @@
 ### Slide 6: Audit-Based Limitations & Next Steps
 **Plainly Stated `HIGH` Findings (`deliverables/LIMITATIONS.md`)**
 
-- **`F-02` Runtime Config Divergence (Partially Mitigated / Off by Default)**: `node_service/` uses shipped defaults (`alpha=0.30, T_S=0.38`) unless `DECENWATCH_USE_OPERATING_POINT=true` is set.
+- **`F-02` Runtime Config Divergence (Partially Mitigated / Off by Default)**: `configs/operating_point.json` is evaluated; active only when `DECENWATCH_USE_OPERATING_POINT=true` (`node_service/` keeps shipped defaults `alpha=0.30, T_S=0.38` otherwise).
 - **`F-03` Shard-Epoch ID Collision at $N \ge 50$ (Open)**: `epoch_id * 10 + my_shard_id` (`epoch_manager.py:1130`) collides at $\ge 10$ shards; multi-epoch contract batching is off.
 - **`F-05` Synthetic Generator Monoculture (Open)**: Candidate v3 was trained (`14+6` seeds) and evaluated strictly on `ExtendedAttackReportGeneratorV2`; live internet telemetry validation is still required.
 - **`F-01`, `F-04`, `F-06` (Mitigated)**: Flaky label guard, wall-clock epoch divisor in `main.py`, and audited documentation wording are fixed on `main` / `docs-final-v2`.
