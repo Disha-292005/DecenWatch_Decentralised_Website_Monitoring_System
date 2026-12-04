@@ -1,0 +1,139 @@
+{
+  "tuned_class_map": {
+    "stable": 60.0,
+    "flapping": 15.0,
+    "maintenance_window": 60.0,
+    "degraded": 60.0,
+    "bursty": 15.0
+  },
+  "tuned_aimd": {
+    "grow_factor": 1.25,
+    "fail_thresh": 0.35
+  },
+  "n_val_scenarios": 40,
+  "best_uniform_name": "uniform",
+  "best_heuristic_name": "aimd",
+  "gap_best_heuristic_minus_best_uniform": {
+    "mean": 2.695657576042001,
+    "ci_low": 2.5031632546934492,
+    "ci_high": 2.8894473060844
+  },
+  "gap_oracle_minus_best_heuristic": {
+    "mean": 4.61062092741072,
+    "ci_low": 4.388717558636368,
+    "ci_high": 4.818327610179864
+  },
+  "gate_passed": true,
+  "val_summaries": {
+    "uniform": {
+      "total_reward": -17.984115528507612,
+      "r_delay": -5.203764568845756,
+      "r_missed": -11.848500488154631,
+      "r_false_alarm": -0.18465688184779036,
+      "r_probe_cost": -0.7471935896594355,
+      "mean_detection_delay": 26.01473007054286,
+      "p95_detection_delay": 56.359248848465676,
+      "false_alarms_per_target": 13.45,
+      "probes_per_hour_per_target": 62.26613247161963
+    },
+    "best_fixed_per_class": {
+      "total_reward": -10.679402286452433,
+      "r_delay": -5.111703616069898,
+      "r_missed": -4.651360844471624,
+      "r_false_alarm": -0.1662957252143288,
+      "r_probe_cost": -0.7500421006965824,
+      "mean_detection_delay": 18.755588298287392,
+      "p95_detection_delay": 49.88324769613032,
+      "false_alarms_per_target": 12.225,
+      "probes_per_hour_per_target": 62.503508391381864
+    },
+    "aimd": {
+      "total_reward": -15.288457952465615,
+      "r_delay": -5.153534088711578,
+      "r_missed": -9.206240215958738,
+      "r_false_alarm": -0.17018990570725928,
+      "r_probe_cost": -0.7584937420880361,
+      "mean_detection_delay": 22.78094825225036,
+      "p95_detection_delay": 58.29478169553914,
+      "false_alarms_per_target": 12.525,
+      "probes_per_hour_per_target": 63.20781184066966
+    },
+    "volatility_proportional": {
+      "total_reward": -17.581599933417174,
+      "r_delay": -4.930280159709696,
+      "r_missed": -11.71320624203946,
+      "r_false_alarm": -0.1787840364731677,
+      "r_probe_cost": -0.7593294951948515,
+      "mean_detection_delay": 24.58839945295137,
+      "p95_detection_delay": 75.84345885122723,
+      "false_alarms_per_target": 13.25,
+      "probes_per_hour_per_target": 63.277457932904284
+    },
+    "ucb_allocation": {
+      "total_reward": -21.33313548820405,
+      "r_delay": -4.650826791782411,
+      "r_missed": -15.762626377910305,
+      "r_false_alarm": -0.17348533739644972,
+      "r_probe_cost": -0.746196981114883,
+      "mean_detection_delay": 28.94411656891313,
+      "p95_detection_delay": 88.41206464239868,
+      "false_alarms_per_target": 12.75,
+      "probes_per_hour_per_target": 62.18308175957359
+    },
+    "uniform_confirm0": {
+      "total_reward": -24.188874551064238,
+      "r_delay": -4.947393143922277,
+      "r_missed": -10.746182439535303,
+      "r_false_alarm": -7.775298967606659,
+      "r_probe_cost": -0.72,
+      "mean_detection_delay": 23.44044672399188,
+      "p95_detection_delay": 53.442044975487725,
+      "false_alarms_per_target": 569.05,
+      "probes_per_hour_per_target": 60.0
+    },
+    "uniform_confirm2": {
+      "total_reward": -19.211233117440212,
+      "r_delay": -5.401934867943252,
+      "r_missed": -13.031150682423203,
+      "r_false_alarm": -0.011983339982822213,
+      "r_probe_cost": -0.7661642270909385,
+      "mean_detection_delay": 28.70210795463413,
+      "p95_detection_delay": 59.29736054522364,
+      "false_alarms_per_target": 0.9,
+      "probes_per_hour_per_target": 63.847018924244864
+    },
+    "vol_confirm0": {
+      "total_reward": -23.396310566327614,
+      "r_delay": -4.598468718936857,
+      "r_missed": -10.829072786064902,
+      "r_false_alarm": -7.260057739517,
+      "r_probe_cost": -0.708711321808855,
+      "mean_detection_delay": 21.96655642847737,
+      "p95_detection_delay": 73.92050318411377,
+      "false_alarms_per_target": 531.7,
+      "probes_per_hour_per_target": 59.05927681740459
+    },
+    "vol_confirm2": {
+      "total_reward": -18.735591382430112,
+      "r_delay": -5.255849494552789,
+      "r_missed": -12.664810393258836,
+      "r_false_alarm": -0.012593300024846724,
+      "r_probe_cost": -0.8023381945936399,
+      "mean_detection_delay": 27.503985382462417,
+      "p95_detection_delay": 80.80338475416893,
+      "false_alarms_per_target": 0.975,
+      "probes_per_hour_per_target": 66.86151621613666
+    },
+    "oracle": {
+      "total_reward": -10.67783702505489,
+      "r_delay": -5.111617954119869,
+      "r_missed": -4.648039021267205,
+      "r_false_alarm": -0.16795318377786472,
+      "r_probe_cost": -0.7502268658899525,
+      "mean_detection_delay": 18.753331358820503,
+      "p95_detection_delay": 49.88285708017067,
+      "false_alarms_per_target": 12.375,
+      "probes_per_hour_per_target": 62.51890549082937
+    }
+  }
+}
