@@ -742,6 +742,90 @@ def live_dashboard(ALL_NODES):
             st.plotly_chart(fig_r, width='stretch')
             st.caption("⚠️ **Simulation results; not live node traffic.** Data computed from 200 deterministic held-out evaluation scenarios.")
 
+        # Six Decision Points Table (read directly from serialized JSON files)
+        st.divider()
+        st.markdown("### 🧭 Six RL Decision Points Summary")
+        repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+        probe_res_path = os.path.join(repo_root, "rl_probe_v2", "artifacts", "evaluation_results.json")
+        w2_res_path = os.path.join(repo_root, "perf", "results", "w2_results.json")
+        w3_res_path = os.path.join(repo_root, "perf", "results", "w3_results.json")
+        w4_res_path = os.path.join(repo_root, "perf", "results", "w4_results.json")
+
+        dp_rows = []
+        if os.path.exists(rl_res_path):
+            with open(rl_res_path, "r") as f:
+                _rl4 = json.load(f).get("main_threat_model", {})
+            _bs = _rl4.get("best_static", {})
+            _ppo = _rl4.get("ppo_discrete", {})
+            _diff_ci = _ppo.get("bootstrap_diff_ci", [0.0, 0.0])
+            dp_rows.append({
+                "Decision Point": "1. Reputation Controller (rl_v4)",
+                "Best Baseline": f"Best Static ({_bs.get('mean_reward', 0):.4f})",
+                "RL Result": f"PPO Discrete {_ppo.get('mean_reward', 0):.4f} (CI [{_diff_ci[0]:.4f}, {_diff_ci[1]:.4f}], {_ppo.get('seeds_beating_static', 0)}/10 seeds)",
+                "Verdict": "NO-GO"
+            })
+            _r_bs = _bs.get("by_attack", {}).get("reactive", {})
+            _r_ppo = _ppo.get("by_attack", {}).get("reactive", {})
+            dp_rows.append({
+                "Decision Point": "2. Closed-Loop Reactive Attacker (rl_v4)",
+                "Best Baseline": f"Best Static ({_r_bs.get('mean_reward', 0):.4f}, {_r_bs.get('mean_containment', 0)*100:.1f}% contain)",
+                "RL Result": f"PPO Discrete ({_r_ppo.get('mean_reward', 0):.4f}, {_r_ppo.get('mean_containment', 0)*100:.1f}% contain)",
+                "Verdict": "NO-GO"
+            })
+
+        _gossip_base = "HTTP batching /reports/batch"
+        if os.path.exists(w2_res_path) and os.path.exists(w3_res_path):
+            with open(w2_res_path, "r") as f:
+                _w2 = json.load(f)
+            with open(w3_res_path, "r") as f:
+                _w3 = json.load(f)
+            _req_b50 = _w2.get("/reports/batch", {}).get("50", {}).get("requests_per_rep", 0.02)
+            _gossip_base = f"Non-RL batching ({_req_b50:.3f} req/rep, {_w3.get('messages_unbatched', 3800)}->{_w3.get('messages_batched', 380)} msgs)"
+        dp_rows.append({
+            "Decision Point": "3. Gossip Fanout (rl_gossip)",
+            "Best Baseline": _gossip_base,
+            "RL Result": "Evaluated vs baselines only (no RL trained)",
+            "Verdict": "NON-RL GAIN"
+        })
+
+        dp_rows.append({
+            "Decision Point": "4. Commit Timing (perf/commit_sim)",
+            "Best Baseline": "Periodic epoch settlement",
+            "RL Result": "Evaluated vs baselines only (no RL trained)",
+            "Verdict": "NO RL ADVANTAGE"
+        })
+
+        _w4_str = "Full static ensemble"
+        if os.path.exists(w4_res_path):
+            with open(w4_res_path, "r") as f:
+                _w4 = json.load(f)
+            _cand_us = _w4[0].get("p50_us", 0.0) if isinstance(_w4, list) and _w4 else 0.0
+            _w4_str = f"Full ensemble ({_cand_us:.1f} us/batch at N=20)"
+        dp_rows.append({
+            "Decision Point": "5. Early-Exit Gating (w4_results.json)",
+            "Best Baseline": _w4_str,
+            "RL Result": "Evaluated vs baselines only (overhead negligible)",
+            "Verdict": "NO RL ADVANTAGE"
+        })
+
+        if os.path.exists(probe_res_path):
+            with open(probe_res_path, "r") as f:
+                _pr = json.load(f)
+            _bh_name = _pr.get("best_heuristic_name", "aimd")
+            _bh_rew = _pr.get("heldout_baselines", {}).get(_bh_name, {}).get("total_reward", 0.0)
+            _ppo_d = _pr.get("ppo_decision", {})
+            _ci_p = _ppo_d.get("ci_reward_diff_vs_heur", {})
+            dp_rows.append({
+                "Decision Point": "6. Adaptive Probing (rl_probe_v2)",
+                "Best Baseline": f"{_bh_name} ({_bh_rew:.4f})",
+                "RL Result": f"PPO {_ppo_d.get('mean_reward', 0):.4f} (CI [{_ci_p.get('ci_low', 0):.4f}, {_ci_p.get('ci_high', 0):.4f}], {_ppo_d.get('seeds_beating_heur', 0)}/10 seeds)",
+                "Verdict": _pr.get("overall_verdict", "NO-GO")
+            })
+
+        if dp_rows:
+            st.dataframe(pd.DataFrame(dp_rows), width='stretch', hide_index=True)
+            st.caption("Simulation results")
+
     # ── Tab 5: Block Explorer ──────────────────────────────────────────────────
     with tabs[5]:
         st.subheader("🔗 Blockchain Block Explorer")

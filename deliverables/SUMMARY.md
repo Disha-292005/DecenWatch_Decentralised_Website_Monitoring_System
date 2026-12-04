@@ -64,11 +64,35 @@ A closed-loop RL controller on the v3 detector (10 seeds discrete, 10 continuous
 
 | Decision Point | RL Architecture Evaluated | Tuned Static / Heuristic Baseline | Finding & Result |
 | :--- | :--- | :--- | :--- |
-| **1. Reputation Controller** | PPO / DQN dynamic $(\alpha, T)$ tuning | Static grid ($\alpha=0.10, T_S=0.60, \text{off}=+0.22$) | **Tuned static matches RL**: Kept honest quarantine at 0.00% while RL exhibited training instability on noisy burst traffic. |
-| **2. Gossip Fanout** | Bandit fanout selection ($k$) | Deterministic batching ($B=100, 1\text{ MB}$) | **Deterministic batching beats RL**: Slashed P2P requests by 90.0% ($3,800 \to 380$ reqs) without bandit exploration loss. |
-| **3. Adaptive Probing** | RL dynamic scheduling | Deterministic round-robin / fixed 5s interval | **Round-robin beats RL**: Guaranteed uniform reachability coverage across all targets without RL exploration coverage holes. |
-| **4. Commit Timing** | Dynamic programming / RL gas optimizer | Static periodic epoch settlement | **Static rule matches RL**: Settlement per epoch ($21.5\text{ ms EVM latency}$) matches optimal DP within 3.5% without dynamic policy risk. |
-| **5. Closed-Loop Attacker** | Adversarial RL policy | Domain heuristic generators (5 attack types) | **Domain modeling beats RL**: Domain heuristics exposed cross-target latency bias, whereas adversarial RL produced noisy oscillations easily caught by consensus. |
+| **1. Reputation Controller** | PPO / Static grid ($\alpha=0.10, T_S=0.60, \text{off}=+0.22$) | **NO-GO**: Best Static (`36.4524`) beats PPO Discrete (`34.8119`, diff `-1.6405`, 95% CI `[-2.1016, -1.1895]`). |
+| **2. Gossip Fanout (`rl_gossip`)** | Evaluated only against baselines (no RL trained); HTTP batching (`/reports/batch`) | **NON-RL GAIN**: Cut requests/report by 98.0% (`1.000` → `0.020` at `B=50`, `perf/results/w2_results.json`) and cluster POSTs `3,800` → `380`/epoch (`perf/results/w3_results.json`). |
+| **3. Adaptive Probing (`rl_probe_v2`)** | Evaluated with corrected 4-term reward (PPO & LinUCB vs AIMD/uniform) | **NO-GO**: AIMD (`-31.2629`) beat PPO (`-33.2217`) and LinUCB (`-33.6647`) on HELDOUT (`rl_probe_v2/artifacts/evaluation_results.json`). |
+| **4. Commit Timing (`perf/commit_sim`)** | Evaluated only against baselines (no RL trained; no serialized JSON result) | **Evaluated vs Baselines Only**: Periodic epoch settlement retained (`perf/commit_sim.py`). |
+| **5. Early-Exit Gating (`w4_results.json`)** | Evaluated only against baselines (no RL trained) | **NO RL ADVANTAGE**: Candidate batch inference is `211.9 µs` (`0.21 ms`) at $N=20$ (`perf/results/w4_results.json`). |
+| **6. Closed-Loop Reactive Attacker (`rl_v4`)** | Evaluated inside `rl_v4` closed-loop simulator | **NO-GO**: Neither `best_static` (`-0.2727` reward, `0.0%` containment) nor `ppo_discrete` (`-0.1807` reward, `0.0%` containment) contained reactive attackers (`rl_v4/artifacts/evaluation_results.json`). |
+
+---
+
+## 5. RL Evaluation Outcome
+
+Six decision points were evaluated with preregistered gates:
+- **Trained with RL**: (1) **Reputation Controller** (`rl_v4`: PPO discrete/continuous + LinUCB) and (2) **Adaptive Probing** (`rl_probe_v2`: PPO + LinUCB).
+- **Evaluated only against baselines (no RL policy trained/deployed)**: (3) **Closed-loop reactive attacker** (`rl_v4` evaluation surface), (4) **Gossip fanout** (`rl_gossip`, plus non-RL HTTP batching in `w2_results.json`/`w3_results.json`), (5) **Commit timing** (`perf/commit_sim.py`), and (6) **Early-exit gating** (`perf/results/w4_results.json`).
+
+### Reputation Controller (`rl_v4/artifacts/evaluation_results.json`)
+- **PPO Discrete Mean Reward**: `34.8119` vs **Best Static Mean Reward**: `36.4524`
+- **Difference & 95% CI**: `-1.6405`, 95% CI `[-2.1016, -1.1895]`
+- **Seeds Beating Static**: `1/10` | **Seeds Collapsed**: `8/10`
+
+### Adaptive Probing (`rl_probe_v2/artifacts/evaluation_results.json`)
+- **HELDOUT Mean Rewards**: `aimd` = `-31.2629`, `PPO` = `-33.2217`, `LinUCB_Bandit` = `-33.6647`
+- **Deltas vs AIMD & 95% CIs**: PPO = `-1.9588` `[-2.1906, -1.7466]`; LinUCB = `-2.4018` `[-2.6179, -2.1731]`
+- **Seeds Beating AIMD**: PPO `0/10`, LinUCB `0/10` | **PPO Collapse Count**: `10/10`
+- **Caveat**: Small training budget (`36` episodes/seed for PPO and `24` episodes/seed for LinUCB, `21600s` 6h episodes in `300s` steps; see `rl_probe_v2/train_and_eval.py` and `rl_probe_v2/DECISION.md`).
+
+### Conclusion & Future Work
+- **Conclusion**: No RL policy beat the best tuned static or heuristic baseline; none is deployed. Improvements come from the supervised v3 detector (shadow mode), the static operating point in `configs/operating_point.json`, and non-RL fixes (batching, dedup, wall-clock epoch). Note that signature verification happens before the dedup key is stored in `seen_reports`.
+- **Future Work**: Non-RL AIMD-style adaptive probing beat uniform probing on VAL in simulation (`aimd` `-15.2885` vs `uniform` `-17.9841`, gap `2.6957`, 95% CI `[2.5032, 2.8894]`; `rl_probe_v2/artifacts/gate_results.json`) and warrants exploration alongside longer RL training for probing.
 
 ---
 
