@@ -50,7 +50,7 @@ Verified using FastAPI `TestClient` and `EpochManager` state tracking with Ed255
 
 ---
 
-## 4. Wall-Clock Epoch Window & Freeze Attack Immunity
+## 4. Wall-Clock Epoch Window & Freeze Attack Protection
 
 Tested against an adversary submitting out-of-window Ed25519-signed reports in two distinct attack vectors:
 1. **Case 1 (Stale Epoch Rejected)**: Adversary claims a historical epoch far in the past (`epoch_id = 10,000,000` vs wall-clock epoch `29,910,508`).
@@ -70,10 +70,10 @@ Tested against an adversary submitting out-of-window Ed25519-signed reports in t
 | Category | Shipped Baseline | perf-fixes Hardened + Candidate v3 | Status |
 | :--- | :---: | :---: | :---: |
 | **Broadcast Protocol** | Unbatched ($W \times (N-1)$ POSTs) | Batched ($N-1$ POSTs via `/reports/batch`) | **$10\times$ fewer HTTP requests** |
-| **Body Size / Batch Bounds** | Unbounded HTTP request bodies | Strictly capped (100 reports, 1 MB streaming limit) | **Immune to memory exhaustion** |
-| **Deduplication Ordering** | Key added before signature check | Key added strictly after signature check | **Immune to dedup-table poisoning** |
-| **Epoch Derivation** | Maximum received `epoch_id` | Pure wall-clock `int(time.time() // duration)` | **Immune to epoch-freeze attack** |
-| **Consensus Shadow Latency** | 150.07 ms (p50) | 172.23 ms (p50) (+22.15 ms overhead) | **Easily fits within 5s window** |
-| **Honest False Quarantine** | 0.00% | 0.00% (Worst honest node 1.67% flags [SRC: `deliverables/demo_output.txt`]) | **Production-safe parity** |
-| **Collusion Detection** | 0.00% quarantine (0.5000 AUC) | 97.33% quarantine (0.9999 active AUC) | **Full attacker containment** |
+| **Body Size / Batch Bounds** | Unbounded HTTP request bodies | Strictly capped (100 reports, 1 MB streaming limit) | **Enforces a 1 MB streaming body cap (HTTP 413) and wall-clock epoch windowing `[current - 5, current + 1]`** |
+| **Deduplication Ordering** | Key added before signature check | Key added strictly after signature check | **Dedup key stored strictly after Ed25519 signature verification** |
+| **Epoch Derivation** | Maximum received `epoch_id` | Pure wall-clock `int(time.time() // duration)` | **Rejects out-of-window epochs `[current - 5, current + 1]`** |
+| **Consensus Shadow Latency** | 150.07 ms (p50) | 172.23 ms (p50) (+22.15 ms overhead; `deliverables/benchmark_raw.json`) | **Fits within 5s epoch window** |
+| **Honest False Quarantine** | 0.00% | 0.00% (60-epoch seeded demo; worst honest node 1.67% flags, `deliverables/demo_output.txt`) | **Zero false quarantine in 60-epoch seeded simulation; 0.0008% HFQ on 200 HELDOUT scenarios (`configs/operating_point.json`)** |
+| **Collusion Detection** | 0.00% quarantine (0.5000 AUC) | 93.33% quarantine in 60-epoch demo (`deliverables/demo_output.txt`); 0.9976 ROC-AUC on 40 HELDOUT seeds (`audit/v3_metrics_after_f01.json`) | **High synthetic collusion containment** |
 

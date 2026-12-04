@@ -1,143 +1,79 @@
-# DecenWatch: System Hardening, RL Evaluation, & Candidate v3 Shadow Mode
+# DecenWatch: System Hardening, Supervised Shadow Mode & Audit-Verified Evaluation
 ## Presentation & Technical Briefing Slides
 
 ---
 
-### Slide 1: The Problem
-**Decentralized Oracle Monitoring Under Byzantine Telemetry**
+### Slide 1: The Problem & Contributions
+**Hardening Decentralized Oracle Monitoring Under Byzantine Telemetry**
 
-- **Decentralized SLA Validation**: Independent peer nodes monitor web infrastructure, submitting cryptographically signed uptime and latency telemetry to achieve BFT consensus.
-- **The Threat Landscape**:
-  - *Byzantine Telemetry*: Malicious nodes execute blatant false outages, flapping, periodic on-off cycling, coordinated collusion pairs, and subtle latency drift.
-  - *Network Bottlenecks*: Unbatched full-mesh gossip generates $O(N^2 W) = 3{,}800$ HTTP POSTs per epoch for 20 nodes, saturating sockets and causing connection churn.
-  - *Receiver Vulnerabilities*: Desynchronization exploits where forged future epochs freeze consensus and premature state pruning poisons deduplication tables.
-- **The Core Objective**: Harden receiver and network layers, evaluate whether RL outperforms deterministic control, and deploy scale-invariant ML detection in shadow mode.
-
----
-
-### Slide 2: The DecenWatch Architecture
-**Multi-Layer Hybrid Consensus & Fault Mitigation Pipeline**
-
-- **Cryptographic Telemetry Layer**: Nodes emit Ed25519-signed `MonitoringReport` payloads with canonical byte serialization and wall-clock timestamp replay prevention.
-- **Batched Communication Fabric**: `/reports/batch` bundles peer telemetry with a 1 MB body-size streaming cap, 404 caching, and graceful per-request fallback.
-- **Multi-Model Consensus Engine**:
-  - Supervised Random Forest + Unsupervised Isolation Forest + Gradient Boosting Meta-Learner.
-  - Vectorized batch reputation calculation coupled with Dynamic Graph Deviation Anomaly scoring.
-- **4-Tier Mitigation Policy**: EWMA trust smoothing ($\alpha=0.30$) maps nodes into `PRIMARY` ($\ge 0.60$), `MONITORING`, `QUARANTINE`, and `SLASHED` ($\le 0.20$).
-- **Asynchronous On-Chain Settlement**: `batchUpdateReputation` commits verified epoch state to EVM smart contracts in background transactions.
+- **Byzantine & Network Challenges**:
+  - Malicious nodes emit blatant false outages, flapping, periodic/adaptive on-off cycling, collusion, and subtle latency drift.
+  - Unbatched full-mesh gossip generates `3,800` HTTP POSTs/epoch ($N=20, W=10$; `perf/results/w3_results.json`), while forged future epochs and pre-signature dedup enabled receiver poisoning.
+- **Core Contributions**:
+  1. **Hardened Receiver & Batching**: Signature-before-dedup-store, wall-clock epoch windowing, 1 MB streaming cap, `/reports/batch`.
+  2. **Supervised Detector v3 (Shadow Mode)**: 12 scale-invariant features, Platt calibration, SHA-256 model attestation.
+  3. **Static Operating Point**: Grid-tuned safety-first configuration in `configs/operating_point.json`.
+  4. **Verification & Honest Limitations**: `47/47` tests, replay/cluster/soak/security checks, and audit-based limitations.
 
 ---
 
-### Slide 3: Reinforcement Learning Evaluation Methodology
-**Scientific Parity Protocol & Fair Comparison Rules**
+### Slide 2: Hardened Receiver & Batched Gossip
+**Deterministic Non-RL Systems Engineering**
 
-- **High-Fidelity Simulation Environment**:
-  - Discrete-event simulator modeling 20 nodes with heterogeneous base latencies (20–200 ms) and real network variances across 10 global target websites.
-  - Comprehensive cached replay harness (`rl/cache_v2_data/`) evaluating 5 decision points over hundreds of seeds.
-- **Evaluated Decision Domains**:
-  1. Dynamic reputation smoothing factor $\alpha$ and threshold set $(T_H, T_S, T_F)$ adaptation.
-  2. Adaptive gossip fanout and dynamic batch sizing.
-  3. Dynamic probing scheduling across URLs.
-  4. On-chain commit timing under synthetic gas price swings.
-  5. Closed-loop adversarial attack generation.
-- **Fair Comparison Rule**: Any static baseline received an identical tuning budget (grid search across $\alpha \in [0.05, 0.50]$ and offsets) on TRAIN seeds, tested strictly on held-out seeds.
+- **Deduplication & Signature Ordering**: Canonical key `(epoch, sender, url, sig_hash)` checked early and stored in `seen_reports` strictly **after** Ed25519 signature verification (`node_service/main.py`, `node_service/src/epoch_manager.py`).
+- **Wall-Clock Epoch Window**: `epoch_manager.get_current_epoch()` enforces `[current - 5, current + 1]` and retains 5 epochs (100,000-entry cap) in `seen_reports`; forged future-epoch payloads are rejected without advancing `current_epoch`.
+- **Payload & Batch Bounds**: `/reports/batch` (`MAX_BATCH_SIZE = 100`) enforces a 1 MB streaming body cap (HTTP 413), rejects malformed JSON or missing `epoch_id` (HTTP 400), and caches peer 404s (10-minute TTL) with 2.0s fallback timeouts.
+- **Measured Gains**: Batching (`B=50`) reduced requests/report by **98.0%** (`1.000` to `0.020`, `perf/results/w2_results.json`) and cluster POSTs/epoch from `3,800` to `380` (`perf/results/w3_results.json`).
 
 ---
 
-### Slide 4: RL vs. Heuristic Baseline Results
-**Empirical Findings Across All Five Decision Points**
+### Slide 3: Supervised Scale-Invariant Detector v3 (Shadow Mode)
+**Architecture, Latency Overhead & Recomputed HELDOUT Metrics**
 
-| Decision Point | RL Architecture | Tuned Static / Heuristic Baseline | Outcome & Verdict |
-| :--- | :--- | :--- | :--- |
-| **1. Reputation Controller (`rl_v4`)** | PPO / LinUCB | Static grid (`alpha=0.20, off=+0.20` in `rl_v4`; `0.10, 0.60, +0.22` prod) | **NO-GO**: Best Static (`36.4524`) beats PPO Discrete (`34.8119`, diff `-1.6405`, 95% CI `[-2.1016, -1.1895]`). |
-| **2. Gossip Fanout (`rl_gossip`)** | Evaluated only against baselines | Non-RL HTTP batching (`/reports/batch`) | **NON-RL GAIN**: `-98.0%` req/rep (`1.000` → `0.020` at `B=50`, `w2_results.json`); `3,800` → `380` POSTs/epoch (`w3_results.json`). |
-| **3. Adaptive Probing (`rl_probe_v2`)** | PPO / LinUCB (corrected 4-term reward) | AIMD (`-31.2629`) / Uniform (`-33.1806`) | **NO-GO**: AIMD beat PPO (`-33.2217`) and LinUCB (`-33.6647`); `0/10` seeds beat AIMD, `10/10` PPO collapsed. |
-| **4. Commit Timing (`perf/commit_sim`)** | Evaluated only against baselines | Periodic epoch settlement | **Evaluated vs Baselines Only**: No RL trained (no serialized JSON result). |
-| **5. Early-Exit Gating (`w4_results.json`)** | Evaluated only against baselines | Full static ensemble | **NO RL ADVANTAGE**: Candidate inference is `211.9 µs` (`0.21 ms`) per 20-node batch (`perf/results/w4_results.json`). |
-| **6. Closed-Loop Reactive Attacker (`rl_v4`)**| Reactive attacker in `rl_v4` | `best_static` vs `ppo_discrete` | **NO-GO**: `0.0%` containment for both `best_static` (`-0.2727` reward) and `ppo_discrete` (`-0.1807` reward). |
+- **Scale-Invariant Shadow Pipeline**: `GradientBoostingClassifier` + `PlattCalibrator` over 12 relative features (`DetectorFeatureExtractorV3`), SHA-256 hash attestation (`9757ec17...`), and independent shadow EWMA (`DECENWATCH_ACT_ON_CANDIDATE=false`).
+- **Measured Shadow Overhead (One Source per Scope)**:
+  - *In-Process Micro-Benchmark ($N=20$)*: **+4.52 ms p50** (`60.17 ms` vs `64.70 ms`; `perf/final/latency_throughput.json`).
+  - *E2E Consensus Round ($N=20, W=10$)*: **+22.15 ms p50** (`150.07 ms` vs `172.23 ms`; `deliverables/benchmark_raw.json`).
+- **Recomputed HELDOUT Metrics (Synthetic `ExtendedAttackReportGeneratorV2`, `T_S = 0.60`)**:
+  - Pooled (20 seeds, `audit/audit_data.json`): `ROC-AUC = 0.9922`, `PR-AUC = 0.9806`, `Precision = 0.9737`, `Recall = 0.9384`, `F1 = 0.9557`.
+  - Per-attack (40 seeds, `audit/v3_metrics_after_f01.json`; `PR-AUC` 20 seeds, `audit/audit_data.json`):
 
-*Takeaway*: Evaluated across five decision points, RL achieved no win over static baselines. A closed-loop RL controller on the v3 detector (10 seeds discrete, 10 continuous, plus a bandit, against reactive attackers) did not beat the best static configuration (reward difference: -1.6405, 95% bootstrap CI: [-2.1016, -1.1895] read from `rl_v4/artifacts/evaluation_results.json`; Discrete PPO mean 34.8119 vs Best Static 36.4524). While the RL reference static was $\alpha=0.20, \text{offset}=+0.20$, the subsequent static grid search on TRAIN+VAL selected **$\alpha=0.10, T_S=0.60, \text{offset}=+0.22$ ($T_H=0.82, T_F=0.42$)** as the production operating point (matching `configs/operating_point.json`). Safety was strictly prioritized over catch rate: zero non-malicious false quarantine on TRAIN+VAL (32.53% containment) vs 41.35% on HELDOUT. Note that "per-attack static" scored 34.8248, below best single static (36.4524), so it is not an upper reference. State that the RL reward was the simplified 4-term version (see `rl_v4/DEVIATIONS.md`). Candidate v4 was rejected due to worst honest node flag rate (see `models/candidate_v4/NOT_ADOPTED.md`). With 43/43 tests passing, all performance, security, and detection improvements came entirely from non-RL fixes and the supervised detector.
+| Attack | ROC-AUC (40-seed) | PR-AUC (20-seed) | Precision @ 0.60 | Recall @ 0.60 | F1 @ 0.60 |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| `blatant` | `0.9997` | `0.9988` | `0.9928` | `0.9921` | `0.9924` |
+| `subtle_drift` | `0.9687` | `0.9582` | `0.9886` | `0.6050` | `0.7503` |
+| `flapping` | `1.0000` | `0.9999` | `0.9929` | `1.0000` | `0.9964` |
+| `onoff_periodic` | `0.9828` | `0.9617` | `0.9922` | `0.8872` | `0.9368` |
+| `onoff_adaptive` | `1.0000` | `0.9999` | `0.9926` | `1.0000` | `0.9963` |
+| `collusion` | `0.9976` | `0.9823` | `0.9891` | `0.9160` | `0.9511` |
 
----
-
-### Slide 5: Production Non-RL Fixes Shipped
-**Robustness, Security, and Throughput Hardening on `perf-fixes`**
-
-- **$10\times$ Network Broadcast Reduction**: Implemented `/reports/batch`, cutting HTTP POST volume from 3,800 to 380 requests/epoch ($N=20, W=10$).
-- **Strict Receiver DoS Defense & Payload Limits**: Streaming body byte-counter aborts HTTP payloads $>1\text{ MB}$ with HTTP 413 even without `Content-Length`; malformed JSON rejected with HTTP 400. In-memory engine processes individual bloated reports $>64\text{ KB}$ without crashing.
-- **Fail-Safe Peer Fallback**: Cached 404 responses per peer with a 10-minute TTL to prevent request flooding, adding per-request timeouts (2.0s) and continuation logic.
-- **Deduplication Table Poisoning Fix**: Dedup key addition to `seen_reports` strictly gated behind cryptographic Ed25519 signature verification.
-- **Epoch-Freeze Neutralization**: Current epoch derived purely from wall clock (`int(time.time() // epoch_duration)`); stale epochs and future freeze attacks are rejected without advancing `current_epoch` or pruning `seen_reports`, keeping honest telemetry accepted.
-- **Full Verification**: 43/43 repository unit and integration tests passing.
+- **Known Weaknesses**: Worst honest node flag rate (`<0.80`) is **`13.33%`** (`node_9`, seed `2019`, `subtle_drift`; `audit/v3_metrics_after_f01.json`); `subtle_drift` epoch recall is `0.6050` (40-seed) and escaped single-stage containment in the 60-epoch demo (`deliverables/demo_output.txt`); Candidate v4 was rejected (`28.33%` worst honest rate; `audit/v4_comparison_after_f01.json`).
 
 ---
 
-### Slide 6: Candidate v3 Scale-Invariant Detector
-**Shadow Mode Integration & Cluster Performance**
+### Slide 4: Chosen Static Operating Point & Verification
+**Safety-First Thresholds & Multi-Layer Test Evidence**
 
-- **The Scale Invariance Breakthrough**: Replaced raw latency features with:
-  - *Per-node relative latency*: divided by the node's own rolling median per URL.
-  - *Peer-relative latency*: divided by peer consensus median per URL.
-  - Preserved non-latency signals: reachability failure rate, majority agreement, and flip frequency.
-- **Cryptographic Hash Verification**: SHA-256 of `model_v3.joblib` + `calibrator_v3.joblib` attested in report metadata; warnings logged on peer mismatch without consensus disruption.
-- **Runtime Latency by Benchmark Source**:
-  - *End-to-End Consensus Round Benchmark* [SRC: `deliverables/benchmarks.md`, Workload W1]: Measured at **+17.3 ms to +22.2 ms p50** overhead across full HTTP mesh networking and disk state persistence.
-  - *Engine Micro-Benchmark* [SRC: `perf/final/REPORT.md`]: Measured at **+4.52 ms p50** engine overhead at $N=20$.
-  - Post-cutover speedup ($1.23\times$, 148.7 ms to 121.5 ms p50 at $N=20$ in Workload W1 / Fig 8) applies only after legacy pipeline deprecation.
-- **Simulation Cluster Results (60 Epochs, 20 Nodes, Seeded Demo - Simulation Only)** [SRC: `deliverables/demo_output.txt`]:
-  - *Honest Safety (11 nodes)*: **0.00%** false quarantine rate; Cand v3 mean score 0.9931; worst single honest node flag rate dropped from 100% in v2 to **1.67%** (`node_2`, 1/60 epochs).
-  - *Flaky Node Safety (3 nodes)*: **0.00%** false quarantine rate; Cand v3 mean score 0.9401 (never quarantined).
-  - *Byzantine Containment*: Blatant quarantined at Epoch 3 (96.67%, score 0.0274), Flapping at Epoch 4 (95.00%, score 0.0349), Collusion pair at Epoch 5 (93.33%, score 0.0564), Periodic On-Off at Epoch 6 (91.67%, score 0.0899).
-  - *Known Boundary*: Subtle drift escaped single-stage containment (0.00% quarantine, score 0.9746) due to uniform latency inflation without reachability flipping.
-  - *Simulation Disclaimer*: The clean results ("4/4 caught, 0 false quarantine") reflect synthetic simulation runs; testnet deployments under real internet jitter will display wider variance.
+- **Operating Point (`configs/operating_point.json`)**: `alpha = 0.10, T_S = 0.60, offset = +0.22` (`T_H = 0.82, T_F = 0.42`), chosen on `TRAIN+VAL` (`0.0000%` honest/flaky FQ, `32.53%` containment) and achieving **`0.0008%`** (`7.58e-6`) honest FQ, `0.0%` flaky FQ, and **`41.35%`** pooled containment on 200 HELDOUT scenarios (`configs/operating_point.json`).
+- **Unit & Integration Tests**: `47/47` tests passing (`python -m unittest discover -s tests -p "test_*.py"`), including `9/9` shadow parity/causality tests.
+- **Replay Fidelity**: `0.0` max EWMA diff (`< 1e-9`) and `1.0` tier accuracy across 5 scenarios × 600 checks (`perf/final/replay_fidelity.json`).
+- **Cluster & Security Checks**: `4/4` attackers caught with `0` honest FP epochs across simulated localhost seeds `301–303` (`perf/final/cluster_eval.json`); `6/6` security regression checks passed (`perf/final/security_regressions.json`).
+- **In-Process Soak Test**: `300` synthetic epochs at `20` nodes completed without crash (`+8.66 MB` RSS, `29.57 KB/epoch` steady growth; `perf/final/soak_test.json`).
 
 ---
 
-### Slide 7: System Limitations & Boundaries
-**Transparent Scope & Known Engineering Constraints**
+### Slide 5: Reinforcement learning evaluation (negative result)
 
-- **Simulator-to-Real Gap**:
-  - Detection results were validated in discrete-event cluster environments; live multi-region deployment across real cloud providers is required to evaluate organic wide-area internet latency tails.
-- **Subtle Drift Boundary**:
-  - In the 60-epoch demo, subtle drift escaped single-stage containment (0.00% quarantine, Cand v3 mean 0.9746) [SRC: `deliverables/demo_output.txt`]. Subtle latency inflation without reachability flipping evades single-stage containment; catching subtle drift requires a second-stage 20-epoch accumulated peer-relative rule.
-- **Soak Test Scope**:
-  - 300 epochs at 5 s interval (`25 minutes` total duration, `20` nodes) confirmed no crashes occurred, with measured steady memory growth of **29.57 KB/epoch** (8.66 MB total growth); does not prove asymptotic boundedness over multi-day continuous runs.
-- **Candidate v4 Rejection**:
-  - As documented in `models/candidate_v4/NOT_ADOPTED.md`, Candidate v4 was rejected because its worst honest node flag rate degraded to 28.33% (vs v3's 13.33%), failing non-negotiable safety criteria.
-- **Smart Contract Multi-Epoch Boundary**:
-  - Blockchain commit batching across multiple epochs was not shipped because `DecenWatch.sol` enforces sequential increment checks (`epoch == lastEpoch + 1`), which requires a contract upgrade.
-- **Subtle Drift Boundary**:
-  - In the 60-epoch demo, subtle drift escaped single-stage containment (0.00% quarantine, Cand v3 mean 0.9746) [SRC: `deliverables/demo_output.txt`]. Subtle latency inflation without reachability flipping evades single-stage containment; catching subtle drift requires a second-stage 20-epoch accumulated peer-relative rule.
-- **Smart Contract Multi-Epoch Boundary**:
-  - Blockchain commit batching across multiple epochs was not shipped because `DecenWatch.sol` enforces sequential increment checks (`epoch == lastEpoch + 1`), which requires a contract upgrade.
+- **Scope & Simulator**: RL was trained for reputation control (`rl_v4`: PPO discrete/continuous + LinUCB, 10 seeds each) and adaptive probing (`rl_probe_v2`: PPO + LinUCB, 10 seeds each); reactive attacker, gossip fanout, commit timing, and early-exit gating were evaluated only against baselines. Simulator EWMA matched the engine (`0.0` max diff; `perf/final/replay_fidelity.json`).
+- **Headline Outcome (None Deployed)**: No RL policy beat the best static or heuristic baseline under preregistered `NO-GO` gates: `rl_v4` PPO (`34.8119`) lost to Best Static (`36.4524`, diff `-1.6405`, 95% CI `[-2.1016, -1.1895]`, `1/10` beat static, `8/10` collapsed; `rl_v4/artifacts/evaluation_results.json`); `rl_probe_v2` AIMD (`-31.2629`) beat PPO (`-33.2217`) and LinUCB (`-33.6647`, `0/10` beat AIMD, `10/10` PPO collapsed; `rl_probe_v2/artifacts/evaluation_results.json`).
+- **Caveat & Future Work**: Probing RL used a small budget (`36` episodes/seed PPO, `24` LinUCB; `rl_probe_v2/DECISION.md`); future work: longer RL training; AIMD-style adaptive probing.
 
 ---
 
-### Slide 9: RL Evaluation Outcome
-**Preregistered Gates Across Six Decision Points**
+### Slide 6: Audit-Based Limitations & Next Steps
+**Plainly Stated `HIGH` Findings (`deliverables/LIMITATIONS.md`)**
 
-- **Trained vs Baseline-Only**:
-  - *Trained with RL*: **Reputation Controller** (`rl_v4`) and **Adaptive Probing** (`rl_probe_v2`).
-  - *Evaluated only against baselines (no RL trained)*: **Closed-loop reactive attacker** (`rl_v4`), **Gossip fanout** (`rl_gossip` + `w2_results.json`/`w3_results.json`), **Commit timing** (`perf/commit_sim.py`), and **Early-exit gating** (`perf/results/w4_results.json`).
-- **Reputation Controller (`rl_v4/artifacts/evaluation_results.json`)**:
-  - PPO Discrete reward `34.8119` vs Best Static `36.4524` (diff `-1.6405`, 95% CI `[-2.1016, -1.1895]`); `1/10` seeds beat static, `8/10` collapsed.
-- **Adaptive Probing (`rl_probe_v2/artifacts/evaluation_results.json`)**:
-  - HELDOUT: AIMD `-31.2629` vs PPO `-33.2217` (delta `-1.9588` `[-2.1906, -1.7466]`) vs LinUCB `-33.6647` (delta `-2.4018` `[-2.6179, -2.1731]`); `0/10` seeds beat AIMD; `10/10` PPO collapsed.
-  - *Caveat*: Small training budget (`36` episodes/seed PPO, `24` episodes/seed LinUCB).
-- **Conclusion**: No RL policy beat the best tuned static or heuristic baseline; none is deployed. Improvements come from the supervised v3 detector (shadow mode), the static operating point in `configs/operating_point.json`, and non-RL fixes (batching, dedup, wall-clock epoch — with signature verification happening before the dedup key is stored).
-- **Future Work**: Non-RL AIMD-style adaptive probing beat uniform probing on VAL (`-15.2885` vs `-17.9841`, gap `2.6957` `[2.5032, 2.8894]`; `rl_probe_v2/artifacts/gate_results.json`); longer RL training for probing.
-
----
-
-### Slide 8: Next Steps & Cutover Roadmap
-**Path to Full Production Promotion**
-
-- **Step 1: Testnet Shadow Soak**:
-  - Run Candidate v3 in shadow mode on a public testnet deployment for 1,000+ epochs under live target monitoring.
-- **Step 2: Automated Model Hash Consensus**:
-  - Transition model hash checks from passive logging warnings to quorum-enforced consensus gating.
-- **Step 3: Smart Contract Upgrade**:
-  - Update `DecenWatch.sol` to support multi-epoch state roots (`elapsedEpochs[]`), unlocking 75% gas savings via multi-epoch commit batching.
-- **Step 4: Active ML Cutover**:
-  - Promote Candidate v3 from shadow mode to the primary reputation driver, deprecating legacy raw-latency classifiers.
-
+- **`F-02` Runtime Config Divergence (Partially Mitigated / Off by Default)**: `node_service/` uses shipped defaults (`alpha=0.30, T_S=0.38`) unless `DECENWATCH_USE_OPERATING_POINT=true` is set.
+- **`F-03` Shard-Epoch ID Collision at $N \ge 50$ (Open)**: `epoch_id * 10 + my_shard_id` (`epoch_manager.py:1130`) collides at $\ge 10$ shards; multi-epoch contract batching is off.
+- **`F-05` Synthetic Generator Monoculture (Open)**: Candidate v3 was trained (`14+6` seeds) and evaluated strictly on `ExtendedAttackReportGeneratorV2`; live internet telemetry validation is still required.
+- **`F-01`, `F-04`, `F-06` (Mitigated)**: Flaky label guard, wall-clock epoch divisor in `main.py`, and audited documentation wording are fixed on `main` / `docs-final-v2`.
