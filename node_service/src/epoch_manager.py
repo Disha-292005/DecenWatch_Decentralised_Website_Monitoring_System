@@ -922,9 +922,16 @@ class EpochManager:
             if self.ml_consensus_engine:
                 consensus_results = self.ml_consensus_engine.process_epoch_consensus(epoch_id, shard_reports)
             else:
+                logger.error(
+                    f"CONSENSUS_FALLBACK_MAJORITY_VOTE: Epoch {epoch_id} Shard {my_shard_id}: "
+                    "ml_consensus_engine is None; falling back to simple_majority_vote"
+                )
                 consensus_results = self.simple_majority_vote(shard_reports)
         except Exception as e:
-            logger.error(f"Epoch {epoch_id} Shard {my_shard_id}: error in consensus: {e}")
+            logger.error(
+                f"CONSENSUS_FALLBACK_MAJORITY_VOTE: Epoch {epoch_id} Shard {my_shard_id}: "
+                f"error in ML consensus ({e}); falling back to simple_majority_vote"
+            )
             consensus_results = self.simple_majority_vote(shard_reports)
             
         logger.info("[FLOW] Step 2: Anomaly Prediction - Executed ML classification and anomaly probability mapping")

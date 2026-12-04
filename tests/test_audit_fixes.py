@@ -92,5 +92,45 @@ class TestF02OperatingPointFlag(unittest.TestCase):
             self.assertAlmostEqual(eng_on.FAULTY_T, 0.42)
 
 
+class TestF07ConsensusFallbackErrorLog(unittest.IsolatedAsyncioTestCase):
+    async def test_ml_exception_logs_error_on_majority_fallback(self):
+        ns_dir = os.path.join(REPO_ROOT, "node_service")
+        if ns_dir not in sys.path:
+            sys.path.insert(0, ns_dir)
+        from node_service.src.epoch_manager import EpochManager
+
+        mock_ml = MagicMock()
+        mock_ml.process_epoch_consensus.side_effect = RuntimeError("simulated ML failure")
+        mock_ml.anomaly_probabilities = {}
+        em = EpochManager("test_fallback_node", ml_consensus_engine=mock_ml)
+        em.min_peers_for_quorum = 0
+
+        mock_sm = MagicMock()
+        mock_sm.get_node_shard.return_value = 0
+        mock_sm.get_shard_leader.return_value = "test_fallback_node"
+        mock_sm.get_shard_urls.return_value = ["https://example.com"]
+        mock_sm.get_shard_status.return_value = {
+            "shards": {"0": {"members": [{"node_id": "n1", "reputation": 0.9}]}}
+        }
+        em.shard_manager = mock_sm
+        em.block_manager = MagicMock()
+        em.block_manager.get_block_by_id.return_value = None
+        em.block_manager.get_latest_block.return_value = None
+        em.block_manager.mine_block.return_value = {"block_id": 51, "merkle_root": "00"}
+
+        sample_reports = [
+            {"node_address": "n1", "url": "https://example.com", "is_reachable": True, "response_ms": 50.0, "ssl_valid": True}
+        ]
+        em.epoch_reports[10] = sample_reports
+
+        with self.assertLogs("node_service.src.epoch_manager", level="ERROR") as cm:
+            await em.process_epoch(10)
+
+        self.assertTrue(
+            any("CONSENSUS_FALLBACK_MAJORITY_VOTE" in msg for msg in cm.output),
+            f"Expected CONSENSUS_FALLBACK_MAJORITY_VOTE ERROR log, got: {cm.output}",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
