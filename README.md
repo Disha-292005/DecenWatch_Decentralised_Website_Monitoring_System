@@ -368,6 +368,26 @@ CHAIN_ID=31337
 
 ---
 
+## Repository layout and how to reproduce
+
+- **Directories**:
+  - `node_service/` — FastAPI peer node service, receiver hardening, `EpochManager`, and `EnhancedMLConsensusEngine`
+  - `models/` — Shipped ML artifacts and `models/candidate_v3/` (shadow mode) + `models/candidate_v4/` (rejected)
+  - `configs/` — Static operating-point config (`configs/operating_point.json`; evaluated, active only when `DECENWATCH_USE_OPERATING_POINT=true`)
+  - `tests/` — Unit and integration test suite
+  - `deliverables/` — Engineering summary (`SUMMARY.md`), slides (`slides.md`), benchmarks (`benchmarks.md`), limitations (`LIMITATIONS.md`), `demo.py`, `start_manual.ps1`
+  - `perf/` — Performance and cluster evaluation scripts + `perf/final/` results and `REPORT.md`
+  - `rl/`, `rl_v4/`, `rl_probe_v2/` — Detector training/eval and RL negative-result evaluations (no RL policy is deployed)
+  - `audit/` — Forensic audit report (`AUDIT_REPORT.md`) and recomputed verification JSONs
+  - `dashboard/`, `blockchain/`, `scripts/` — Streamlit UI, Hardhat EVM contract, and utility scripts
+- **Pinned Environment** (`requirements.txt`): Python `3.12`, `scikit-learn==1.9.0`, `numpy==2.4.6`, `joblib==1.5.3` (run inside `.\venv\Scripts\python.exe`).
+- **Run Tests**: `.\venv\Scripts\python.exe -m unittest discover -s tests -p "test_*.py"`
+- **Run Seeded Demo**: `.\venv\Scripts\python.exe deliverables\demo.py`
+- **Run Local 20-Node Cluster**: `.\deliverables\start_manual.ps1`
+- **Where Results Live**: `deliverables/`, `perf/final/`, `audit/`, `rl_v4/artifacts/`, `rl_probe_v2/artifacts/`.
+
+---
+
 ## License
 
 MIT
